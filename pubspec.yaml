@@ -1,0 +1,49 @@
+name: nicovid
+description: "NicoVid - Niconico video downloader for Android."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+  cached_network_image: ^4.0.6
+  dio: ^5.11.1
+  ffmpeg_kit_flutter_new: ^4.6.8
+  gal: ^2.3.3
+  intl: ^0.20.3
+  open_filex: ^5.0.0
+  path_provider: ^2.1.6
+  permission_handler: ^12.0.3
+  share_plus: ^13.3.1
+  shared_preferences: ^2.5.6
+  video_player: ^2.14.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/branding/app_icon.png
+
+  fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/plus_jakarta_sans_medium.ttf
+          weight: 500
+        - asset: assets/fonts/plus_jakarta_sans_bold.ttf
+          weight: 700
+    - family: Lato
+      fonts:
+        - asset: assets/fonts/lato_black.ttf
+          weight: 900
