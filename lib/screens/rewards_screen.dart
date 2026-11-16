@@ -37,7 +37,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
   Widget build(BuildContext context) {
     final adFree = widget.preferences.adFreeRemaining;
     return Scaffold(
-      backgroundColor: const Color(0xFF12082C),
+      backgroundColor: AppColors.ink,
       body: Column(
         children: [
           _toolbar(),

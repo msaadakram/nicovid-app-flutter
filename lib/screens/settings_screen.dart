@@ -169,7 +169,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _toolbar() {
     return Container(
-      color: AppColors.white,
+      decoration: const BoxDecoration(
+        color: AppColors.white,
+        border: Border(bottom: BorderSide(color: AppColors.divider)),
+      ),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       child: Row(
         children: [
@@ -215,9 +218,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF1E1346),
-            Color(0xFF2A1654),
-            AppColors.colorPrimary,
+            Color(0xFF1B1236),
+            AppColors.inkElevated,
+            AppColors.inkSoft,
           ],
         ),
         boxShadow: const [
@@ -240,24 +243,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: const Color(0x26FFFFFF),
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
-                    color: const Color(0x80FFFFFF),
-                    width: 2,
+                    color: const Color(0x40FFFFFF),
+                    width: 1.5,
                   ),
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(15),
-                  child: Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Color(0xFFFF6E00),
-                          Color(0xFFFF2E78),
-                          Color(0xFFFF007A),
-                        ],
-                      ),
+                  child: Image.asset(
+                    'assets/branding/app_icon.png',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                      color: AppColors.inkElevated,
+                      child: const Icon(Icons.smart_display_rounded,
+                          color: Colors.white, size: 30),
                     ),
-                    child: const Icon(Icons.smart_display_rounded,
-                        color: Colors.white, size: 30),
                   ),
                 ),
               ),
@@ -395,13 +394,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x14000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
+        boxShadow: AppColors.cardShadow,
+        border: Border.all(color: AppColors.cardBorder),
       ),
       child: Column(children: rows),
     );
@@ -547,7 +541,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               width: 42,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.grey,
+                color: AppColors.outline,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -616,7 +610,7 @@ class _Dot extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0x1AFFFFFF),
         shape: BoxShape.circle,
-        border: Border.all(color: const Color(0x33FFFFFF)),
+        border: Border.all(color: const Color(0x24FFFFFF)),
       ),
     );
   }

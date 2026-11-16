@@ -35,7 +35,7 @@ class _VipScreenState extends State<VipScreen> {
     final vipActive = widget.preferences.vipActive;
     final plan = _plans[_selectedPlan]!.first;
     return Scaffold(
-      backgroundColor: const Color(0xFF12082C),
+      backgroundColor: AppColors.ink,
       body: Column(
         children: [
           _toolbar(),
@@ -474,7 +474,7 @@ class _PlanCard extends StatelessWidget {
               child: Icon(
                 Icons.workspace_premium_rounded,
                 size: 20,
-                color: selected ? AppColors.goldPrimary : AppColors.grey,
+                color: selected ? AppColors.goldPrimary : AppColors.outline,
               ),
             ),
             const SizedBox(width: 8),
@@ -540,7 +540,7 @@ class _PlanCard extends StatelessWidget {
               selected
                   ? Icons.check_circle_rounded
                   : Icons.chevron_right_rounded,
-              color: selected ? AppColors.goldPrimary : AppColors.grey,
+              color: selected ? AppColors.goldPrimary : AppColors.outline,
               size: 22,
             ),
           ],

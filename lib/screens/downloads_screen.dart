@@ -11,6 +11,7 @@ import '../models/download_item.dart';
 import '../services/download_service.dart';
 import '../services/preferences_service.dart';
 import '../widgets/download_item_card.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/file_options_sheet.dart';
 
 class DownloadsScreen extends StatefulWidget {
@@ -131,7 +132,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
 
   Widget _buildToolbar() {
     return Container(
-      color: AppColors.white,
+      decoration: const BoxDecoration(
+        color: AppColors.white,
+        border: Border(bottom: BorderSide(color: AppColors.divider)),
+      ),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
       child: Row(
         children: [
@@ -145,16 +149,18 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                     const Text(
                       AppStrings.appNamePrefix,
                       style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 25,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.8,
                         color: AppColors.textColor,
                       ),
                     ),
                     const Text(
                       AppStrings.appNameSuffix,
                       style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 25,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.8,
                         color: AppColors.colorPrimary,
                       ),
                     ),
@@ -172,19 +178,6 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
               ],
             ),
           ),
-          IconButton(
-            onPressed: () {
-              _toast('Open Niconico to grab a new link');
-            },
-            icon: const Icon(Icons.public_rounded, color: AppColors.nicoPink),
-          ),
-          IconButton(
-            onPressed: () {
-              _toast('Open Niconico to grab a new link');
-            },
-            icon: const Icon(Icons.play_circle_fill_rounded,
-                color: AppColors.nicoBlue),
-          ),
         ],
       ),
     );
@@ -199,84 +192,71 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       AppStrings.tabText,
     ];
     return Container(
-      color: AppColors.white,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Row(
-        children: [
-          for (var index = 0; index < labels.length; index++) ...[
-            Expanded(
-              child: InkWell(
-                onTap: () => setState(() => _tab = index),
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  height: 36,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: _tab == index
-                        ? AppColors.colorPrimary
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    labels[index],
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight:
-                          _tab == index ? FontWeight.w700 : FontWeight.w500,
-                      color: _tab == index
-                          ? Colors.white
-                          : AppColors.textColorLight,
+      decoration: const BoxDecoration(
+        color: AppColors.white,
+        border: Border(bottom: BorderSide(color: AppColors.divider)),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      child: Container(
+        height: 44,
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceTint,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            for (var index = 0; index < labels.length; index++) ...[
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => _tab = index),
+                  behavior: HitTestBehavior.opaque,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: _tab == index ? AppColors.white : Colors.transparent,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: _tab == index
+                            ? AppColors.cardBorder
+                            : Colors.transparent,
+                      ),
+                      boxShadow: _tab == index ? AppColors.chipShadow : null,
+                    ),
+                    child: Text(
+                      labels[index],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight:
+                            _tab == index ? FontWeight.w800 : FontWeight.w600,
+                        color: _tab == index
+                            ? AppColors.colorPrimaryDark
+                            : AppColors.textColorLight,
+                        letterSpacing: -0.1,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            if (index != labels.length - 1) const SizedBox(width: 4),
+              if (index != labels.length - 1) const SizedBox(width: 2),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildEmptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 82,
-              height: 82,
-              decoration: const BoxDecoration(
-                color: Color(0xFFFCE4EC),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.download_rounded,
-                  size: 38, color: AppColors.colorPrimary),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              AppStrings.noDownloadsYet,
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textColor,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              AppStrings.noDownloadsMessage,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.textMuted,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return const EmptyState(
+      icon: Icons.download_rounded,
+      title: AppStrings.noDownloadsYet,
+      message: AppStrings.noDownloadsMessage,
+      accent: AppColors.colorPrimary,
+      softAccent: AppColors.colorPrimarySoft,
     );
   }
 

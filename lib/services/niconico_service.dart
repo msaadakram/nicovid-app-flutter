@@ -165,22 +165,40 @@ final class NiconicoService {
     return _buildVideoInfo(id: id, page: page, apiData: apiData);
   }
 
+  /// Human-readable reason the last [resolveStreams] call produced no stream
+  /// URLs, or null when it succeeded. Lets the UI surface failures instead of
+  /// silently downloading nothing.
+  String? lastResolveError;
+
   /// Resolves playable stream urls for each quality. Returns qualities with
   /// videoUrl/audioUrl filled in when possible. Never throws for "no streams":
   /// it returns the qualities with null urls so the UI can still show metadata.
+  /// Inspect [lastResolveError] for the reason when that happens.
   Future<List<NicoQuality>> resolveStreams(
     String videoId, {
     List<NicoQuality> qualities = const <NicoQuality>[],
   }) async {
+    lastResolveError = null;
     try {
       final id = extractVideoId(videoId) ?? videoId.trim();
-      if (id.isEmpty) return qualities;
+      if (id.isEmpty) {
+        lastResolveError = 'That link does not look like a Niconico video.';
+        return qualities;
+      }
 
       final apiData = await _fetchWatchApiData(id);
-      if (apiData == null) return qualities;
+      if (apiData == null) {
+        lastResolveError =
+            'Niconico did not answer with video details. The network may be blocking the request — check the connection and try again.';
+        return qualities;
+      }
 
       final domand = _asMap(_asMap(apiData['media'])?['domand']);
-      if (domand == null) return qualities;
+      if (domand == null) {
+        lastResolveError =
+            'Niconico changed how streams are delivered (no domand media block). The video details are still shown.';
+        return qualities;
+      }
 
       final accessRightKey = domand['accessRightKey']?.toString();
       final watchTrackId = _asMap(apiData['client'])?['watchTrackId']?.toString();
@@ -188,12 +206,17 @@ final class NiconicoService {
           accessRightKey.isEmpty ||
           watchTrackId == null ||
           watchTrackId.isEmpty) {
+        lastResolveError =
+            'Niconico did not issue a streaming ticket for this video (it may be unpublished or region-restricted).';
         return qualities;
       }
 
       final videos = _availableVideos(domand);
       final audios = _availableAudios(domand);
-      if (videos.isEmpty || audios.isEmpty) return qualities;
+      if (videos.isEmpty || audios.isEmpty) {
+        lastResolveError = 'No playable renditions were published for this video.';
+        return qualities;
+      }
 
       final outputs = <List<String>>[
         for (final video in videos) <String>[video.$1, audios.first.$1],
@@ -210,6 +233,8 @@ final class NiconicoService {
             'Content-Type': 'application/json',
             'X-Access-Right-Key': accessRightKey,
             'X-Request-With': 'https://www.nicovideo.jp',
+            'X-Frontend-ID': '6',
+            'X-Frontend-Version': '0',
             'User-Agent': _userAgent,
             'Referer': 'https://www.nicovideo.jp/watch/$id',
           },
@@ -218,20 +243,47 @@ final class NiconicoService {
 
       final responseMap = _decodeMap(response.data);
       final contentUrl = _asMap(responseMap?['data'])?['contentUrl']?.toString();
-      if (contentUrl == null || contentUrl.isEmpty) return qualities;
+      if (contentUrl == null || contentUrl.isEmpty) {
+        lastResolveError =
+            'The stream service sent no playlist address (HTTP ${response.statusCode}).';
+        return qualities;
+      }
 
       final playlistResponse = await _dio.get<dynamic>(
         contentUrl,
-        options: Options(responseType: ResponseType.plain),
+        options: Options(
+          responseType: ResponseType.plain,
+          headers: <String, String>{
+            'User-Agent': _userAgent,
+            'Referer': 'https://www.nicovideo.jp/watch/$id',
+          },
+        ),
       );
       final playlist = playlistResponse.data is String
           ? playlistResponse.data as String
           : '';
 
       final resolved = _parseHlsPlaylist(playlist, contentUrl);
-      if (resolved.isEmpty) return qualities;
+      if (resolved.isEmpty) {
+        lastResolveError =
+            'The playlist was received but no playable renditions could be read from it.';
+        return qualities;
+      }
       return _mergeQualities(resolved, qualities);
-    } catch (_) {
+    } on DioException catch (error) {
+      lastResolveError = switch (error.type) {
+        DioExceptionType.badResponse =>
+          'The stream service answered with HTTP ${error.response?.statusCode ?? 'unknown'}. '
+              'The app may need an update, or the video is region-locked for your country.',
+        DioExceptionType.connectionTimeout ||
+        DioExceptionType.sendTimeout ||
+        DioExceptionType.receiveTimeout =>
+          'Connection to Niconico timed out. Check the network and try again.',
+        _ => 'Network error while contacting Niconico: ${error.message ?? error.type.name}.',
+      };
+      return qualities;
+    } catch (error) {
+      lastResolveError = 'Could not fetch the stream: $error';
       return qualities;
     }
   }
@@ -844,6 +896,7 @@ final class NiconicoService {
           height: height,
           width: width,
           videoBitrate: bandwidth,
+          videoUrl: hasVideoCodec ? url : null,
         ),
       );
     }

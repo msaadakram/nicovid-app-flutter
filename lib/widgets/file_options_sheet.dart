@@ -37,7 +37,7 @@ Future<FileAction?> showFileOptionsSheet(
             width: 38,
             height: 4,
             decoration: BoxDecoration(
-              color: const Color(0xFFE0E0E6),
+              color: AppColors.outline,
               borderRadius: BorderRadius.circular(4),
             ),
           ),

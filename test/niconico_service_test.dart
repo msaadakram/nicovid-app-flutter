@@ -283,6 +283,166 @@ void main() {
       expect(resolved.first.audioUrl, isNull);
     });
   });
+
+  group('NiconicoService.resolveStreams', () {
+    test('sends frontend headers and parses video+audio urls from HLS master', () async {
+      final adapter = _ScriptedAdapter();
+      final dio = Dio()..httpClientAdapter = adapter;
+      final service = NiconicoService(dio: dio);
+
+      const original = <NicoQuality>[
+        NicoQuality(id: '360p', label: 'SD 360p', height: 360),
+      ];
+      final resolved = await service.resolveStreams('sm9', qualities: original);
+
+      expect(service.lastResolveError, isNull);
+      expect(adapter.hlsRequestHeaders, isNotNull);
+      expect(
+        adapter.hlsRequestHeaders!['x-frontend-id']?.toString().toLowerCase(),
+        '6',
+      );
+      expect(
+        adapter.hlsRequestHeaders!['x-frontend-version']?.toString().toLowerCase(),
+        '0',
+      );
+
+      final merged = resolved.firstWhere((q) => q.height == 360);
+      expect(merged.videoUrl, contains('video360.m3u8'));
+      expect(merged.audioUrl, contains('audio128.m3u8'));
+    });
+
+    test('records lastResolveError when the HLS access service answers 400', () async {
+      final adapter = _ScriptedAdapter(failHls: true);
+      final dio = Dio()..httpClientAdapter = adapter;
+      final service = NiconicoService(dio: dio);
+
+      const original = <NicoQuality>[
+        NicoQuality(id: '360p', label: 'SD 360p', height: 360),
+      ];
+      final resolved = await service.resolveStreams('sm9', qualities: original);
+
+      expect(resolved.length, 1);
+      expect(resolved.first.videoUrl, isNull);
+      expect(service.lastResolveError, isNotNull);
+      expect(service.lastResolveError, contains('400'));
+    });
+  });
+}
+
+class _ScriptedAdapter implements HttpClientAdapter {
+  _ScriptedAdapter({this.failHls = false});
+
+  final bool failHls;
+  Map<String, dynamic>? hlsRequestHeaders;
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final path = options.uri.path;
+    final method = options.method.toUpperCase();
+
+    if (path.contains('/api/watch/v3_guest') && method == 'GET') {
+      final body = jsonEncode(<String, dynamic>{
+        'meta': <String, dynamic>{'status': 200},
+        'data': <String, dynamic>{
+          'client': <String, dynamic>{'watchTrackId': 'track-123'},
+          'media': <String, dynamic>{
+            'domand': <String, dynamic>{
+              'accessRightKey': 'right-key-abc',
+              'videos': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id': 'video-h264-360p',
+                  'isAvailable': true,
+                  'label': '360p',
+                  'height': 360,
+                  'width': 640,
+                  'bitRate': 600000,
+                },
+              ],
+              'audios': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id': 'audio-aac-128kbps',
+                  'isAvailable': true,
+                  'bitRate': 128000,
+                  'samplingRate': 44100,
+                },
+              ],
+            },
+          },
+        },
+      });
+      return ResponseBody.fromString(
+        body,
+        200,
+        headers: <String, List<String>>{
+          'content-type': <String>['application/json'],
+        },
+      );
+    }
+
+    if (path.endsWith('/access-rights/hls') && method == 'POST') {
+      hlsRequestHeaders = options.headers.map(
+        (key, value) => MapEntry(key.toLowerCase(), value),
+      );
+      if (failHls) {
+        return ResponseBody.fromString(
+          jsonEncode(<String, dynamic>{
+            'meta': <String, dynamic>{'status': 400, 'errorCode': 'INVALID_PARAMETER'},
+          }),
+          400,
+          headers: <String, List<String>>{
+            'content-type': <String>['application/json'],
+          },
+        );
+      }
+      final body = jsonEncode(<String, dynamic>{
+        'meta': <String, dynamic>{'status': 201},
+        'data': <String, dynamic>{
+          'contentUrl': 'https://delivery.example.com/master.m3u8?session=abc',
+        },
+      });
+      return ResponseBody.fromString(
+        body,
+        201,
+        headers: <String, List<String>>{
+          'content-type': <String>['application/json'],
+        },
+      );
+    }
+
+    if (path.endsWith('/master.m3u8') && method == 'GET') {
+      const playlist = '''
+#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=600000,RESOLUTION=640x360,CODECS="avc1.64001e,mp4a.40.2"
+video360.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=128000,CODECS="mp4a.40.2"
+audio128.m3u8
+''';
+      return ResponseBody.fromString(
+        playlist,
+        200,
+        headers: <String, List<String>>{
+          'content-type': <String>['application/vnd.apple.mpegurl'],
+        },
+      );
+    }
+
+    return ResponseBody.fromString(
+      jsonEncode(<String, dynamic>{
+        'meta': <String, dynamic>{'status': 404},
+      }),
+      404,
+      headers: <String, List<String>>{
+        'content-type': <String>['application/json'],
+      },
+    );
+  }
 }
 
 class _OfflineAdapter implements HttpClientAdapter {

@@ -7,6 +7,7 @@ import '../models/nico_video.dart';
 import '../services/download_service.dart';
 import '../services/niconico_service.dart';
 import '../services/preferences_service.dart';
+import '../widgets/empty_state.dart';
 
 class WatchlistScreen extends StatefulWidget {
   const WatchlistScreen({
@@ -33,22 +34,66 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
       child: Column(
         children: [
           Container(
-            color: AppColors.white,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            decoration: const BoxDecoration(
+              color: AppColors.white,
+              border: Border(bottom: BorderSide(color: AppColors.divider)),
+            ),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
             child: Row(
               children: [
-                const Expanded(
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: AppColors.greenSoftBg,
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(color: AppColors.greenSoftBorder),
+                  ),
+                  child: const Icon(Icons.bookmark_rounded,
+                      size: 19, color: AppColors.nicoGreen),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        AppStrings.platformWatchlist,
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                          color: AppColors.textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        '${items.length} saved videos',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textColorLight,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: const BoxDecoration(
+                    color: AppColors.surfaceTint,
+                    borderRadius: BorderRadius.all(Radius.circular(999)),
+                  ),
                   child: Text(
-                    AppStrings.platformWatchlist,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textColor,
+                    '${items.length}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.darkGreyBlue,
                     ),
                   ),
                 ),
-                const SizedBox(width: 0),
               ],
             ),
           ),
@@ -71,44 +116,12 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
   }
 
   Widget _emptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 82,
-              height: 82,
-              decoration: const BoxDecoration(
-                color: Color(0xFFECFDF5),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.bookmark_rounded,
-                  size: 38, color: AppColors.nicoGreen),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Your watchlist is empty',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textColor,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Save Niconico videos to keep them ready for download.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.textMuted,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return const EmptyState(
+      icon: Icons.bookmark_rounded,
+      title: 'Your watchlist is empty',
+      message: 'Save Niconico videos to keep them ready for download.',
+      accent: AppColors.nicoGreen,
+      softAccent: AppColors.greenSoftBg,
     );
   }
 }
@@ -125,14 +138,9 @@ class _WatchlistTile extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0F000000),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.cardBorder),
+        boxShadow: AppColors.softShadow,
       ),
       child: Row(
         children: [

@@ -84,7 +84,7 @@ class _QualitySheetState extends State<_QualitySheet> {
                 width: 42,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.grey,
+                  color: AppColors.outline,
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -317,10 +317,15 @@ class _QualityCard extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  bool get _usable =>
+      quality.isAvailable &&
+      ((quality.videoUrl?.isNotEmpty ?? false) ||
+          (quality.audioUrl?.isNotEmpty ?? false));
+
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: quality.isAvailable ? onTap : null,
+      onTap: _usable ? onTap : null,
       borderRadius: BorderRadius.circular(14),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
@@ -400,14 +405,14 @@ class _QualityCard extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: quality.isAvailable
+                color: _usable
                     ? AppColors.textColor
                     : AppColors.textMuted,
               ),
             ),
             const SizedBox(height: 2),
             Text(
-              quality.isAvailable ? 'MP4 · HD' : 'Unavailable',
+              _usable ? 'MP4 · HD' : 'Unavailable',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(

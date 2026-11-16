@@ -1,17 +1,85 @@
-# noico
+# NicoVid
 
-A new Flutter project.
+**NicoVid** is a free, open-source Android app that saves
+[Nico Nico Douga](https://www.nicovideo.jp) (nicovideo.jp) videos straight to
+your phone — paste a link or share it to the app, pick a quality, download.
+No login, no account, no desktop software.
 
-## Getting Started
+> NicoVid is an independent project and is not affiliated with, endorsed by, or
+> connected to Nico Nico Douga / Dwango / DMM. Download only content you have
+> the right to access and download, and respect Niconico's terms of service and
+> applicable copyright law.
 
-This project is a starting point for a Flutter application.
+## Features
 
-A few resources to get you started if this is your first Flutter project:
+- 🎬 **Every quality level** the upload offers — FHD 1080p down to mobile-friendly SD
+- ⚡ **Fast downloads** with a foreground service, pause-friendly progress UI
+- 🔗 **Deep links** — `nicovideo.jp/watch/…` URLs open directly in NicoVid
+- 💬 **Transcripts / timed text** saved as readable text next to the video
+- 🔊 **1-tap MP3 audio extraction** (FFmpeg)
+- 🖼 **Thumbnail saving** for cover art
+- 📚 **Watchlist**, download history, in-app offline player
+- 🎁 **Rewards Center** — optional tasks grant temporary ad-free time
+- 👑 **NicoVid VIP** — ad-free, batch watchlist downloads (UI; Play Billing pending)
+- 🔒 **Private by design** — no accounts, no analytics/ads SDKs, all data stays on-device
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Screens
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+| | |
+|---|---|
+| Home — paste/share a link, preview & pick quality | `lib/screens/home_screen.dart` |
+| Watchlist — saved for later | `lib/screens/watchlist_screen.dart` |
+| Downloads — filter by media type, local file actions | `lib/screens/downloads_screen.dart` |
+| VIP / Rewards — premium & tasks | `lib/screens/vip_screen.dart`, `lib/screens/rewards_screen.dart` |
+| Settings — quality, auto-download, about | `lib/screens/settings_screen.dart` |
+
+## Getting started
+
+Requirements: Flutter 3.35+ (stable), Android SDK 36, JDK 17.
+
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter run              # device/emulator
+```
+
+## Build & release
+
+Debug-signed release build (works everywhere):
+
+```bash
+flutter build apk --split-per-abi --release
+```
+
+For a **Play-Store-ready** upload key, create `android/key.properties` (see
+`android/key.properties.example`), then rebuild — the Gradle config picks it up
+automatically. `key.properties` and `*.jks` are git-ignored; never commit them.
+
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`) runs `flutter analyze`,
+`flutter test`, and a release APK build on every push/PR to `main`.
+
+## Project layout
+
+```
+lib/
+  main.dart / app.dart       # entry, routing, deep links
+  core/                      # theme, design tokens (colors, typography), strings
+  models/                    # NicoVideoInfo, DownloadItem, Transcript
+  services/                  # niconico_service, download_service, transcript_service,
+                             # preferences_service
+  screens/                   # home, downloads, watchlist, settings, vip, rewards, player
+  widgets/                   # platform pills, preview card, sheets, banners, shared bits
+android/                     # applicationId com.nicovid.downloader
+store/                       # Play Store listing artwork (icons)
+test/                        # unit + widget tests (51 cases)
+```
+
+## Privacy
+
+NicoVid collects **nothing**. Requests go directly to nicovideo.jp; watchlist,
+history and settings live in on-device storage only. Full policy:
+`https://nicovid-app-policy.pages.dev/privacy` (see also
+[nicovid-app-policy](https://github.com/msaadakram/nicovid-app-policy)).
