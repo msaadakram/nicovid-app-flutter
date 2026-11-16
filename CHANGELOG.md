@@ -52,6 +52,13 @@ versioning follows the Flutter/Play Store convention (`versionName+versionCode`)
 - **Silent failures:** `NiconicoService` now exposes `lastResolveError` with a
   human-readable reason; the home screen shows it when no stream resolves, and
   stream-less qualities render as "Unavailable" and cannot be enqueued.
+- **Watch page 403 (Niconico region-blocks its HTML):** previously the whole
+  lookup died with a false "private or members only". The app now falls back
+  to the API (a different host) and still resolves metadata + stream tickets;
+  genuine transport failures still fail fast with a network error.
+- HTTP failures now name the refusing host, e.g. `delivery.domand.nicovideo.jp`
+  returning 403 — Niconico's Japan-only streaming CDN, so outside Japan the
+  video will be listed but not playable, with an accurate explanation in-app.
 
 ### Verification
 - `flutter analyze` — no issues.

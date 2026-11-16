@@ -146,8 +146,19 @@ final class NiconicoService {
       );
     }
 
-    final html = await _fetchWatchPage(id);
-    final page = _parseWatchPage(html);
+    _PageMetadata page;
+    try {
+      page = _parseWatchPage(await _fetchWatchPage(id));
+    } on NicoException catch (error) {
+      // 404/private are terminal. A transport failure (offline device, TLS
+      // failure, no route) means nothing to show either. Only HTTP errors on
+      // the watch page (Niconico region blocks / CDN hiccups) fall back to
+      // API-only metadata, which is served from a different host.
+      if (error.kind == NicoErrorKind.notFound) rethrow;
+      if (error.kind == NicoErrorKind.privateVideo) rethrow;
+      if (error.kind == NicoErrorKind.network) rethrow;
+      page = const _PageMetadata();
+    }
     if (page.isPrivate) {
       throw NicoException(
         'This video is private or members only: $id',
@@ -271,10 +282,18 @@ final class NiconicoService {
       }
       return _mergeQualities(resolved, qualities);
     } on DioException catch (error) {
+      final badHost = error.requestOptions.uri.host;
+      final badCode = error.response?.statusCode;
+      final regionHint = (badCode == 403 &&
+              (badHost.contains('domand') ||
+               badHost.contains('delivery') ||
+               badHost.contains('nvapi') ||
+               badHost.contains('cdn')))
+          ? ' The video CDN refused the request (HTTP 403) — the video is very likely region-locked for streaming outside Japan.'
+          : '';
       lastResolveError = switch (error.type) {
         DioExceptionType.badResponse =>
-          'The stream service answered with HTTP ${error.response?.statusCode ?? 'unknown'}. '
-              'The app may need an update, or the video is region-locked for your country.',
+          'HTTP ${badCode ?? 'unknown'} from $badHost.$regionHint',
         DioExceptionType.connectionTimeout ||
         DioExceptionType.sendTimeout ||
         DioExceptionType.receiveTimeout =>
@@ -474,8 +493,9 @@ final class NiconicoService {
       }
       if (status == 403) {
         throw NicoException(
-          'Video is private or members only: $id',
-          kind: NicoErrorKind.privateVideo,
+          'Niconico blocked the request for this video (HTTP 403). '
+          'The video may be region-restricted or the network is blocked.',
+          kind: NicoErrorKind.geoBlocked,
         );
       }
       if (status < 200 || status >= 300) {
@@ -496,8 +516,9 @@ final class NiconicoService {
       }
       if (status == 403) {
         throw NicoException(
-          'Video is private or members only: $id',
-          kind: NicoErrorKind.privateVideo,
+          'Niconico blocked the request for this video (HTTP 403). '
+          'The video may be region-restricted or the network is blocked.',
+          kind: NicoErrorKind.geoBlocked,
         );
       }
       throw NicoException(
