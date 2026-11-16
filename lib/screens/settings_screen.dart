@@ -4,16 +4,20 @@ import '../core/app_colors.dart';
 import '../core/app_strings.dart';
 import '../services/download_service.dart';
 import '../services/preferences_service.dart';
+import 'rewards_screen.dart';
+import 'vip_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
     required this.preferences,
     required this.downloadService,
+    this.scrollController,
   });
 
   final PreferencesService preferences;
   final DownloadService downloadService;
+  final ScrollController? scrollController;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -30,415 +34,330 @@ class _SettingsScreenState extends State<SettingsScreen> {
   static String _qualityLabel(String id) {
     switch (id) {
       case '1080':
-        return 'FHD 1080p';
+        return 'FHD 1080p · MP4';
       case '720':
-        return 'HD 720p';
+        return 'HD 720p · MP4';
       case '480':
-        return 'SD 480p';
+        return 'SD 480p · MP4';
       default:
-        return 'Best Quality (if available)';
+        return 'Best quality available';
     }
   }
 
+  int get _usedMb => widget.downloadService.history
+      .fold<int>(0, (sum, item) => sum + item.sizeBytes) ~/
+      (1024 * 1024);
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      body: Column(
-        children: [
-          _toolbar(),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+    return ColoredBox(
+      color: AppColors.bg,
+      child: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            _buildHeader(),
+            _buildAccountCard(),
+            _sectionLabel(AppStrings.settingsDownloadDefaults),
+            _card([
+              _chevronRow(
+                icon: Icons.high_quality_rounded,
+                title: AppStrings.settingDefaultQuality,
+                subtitle: _qualityLabel(widget.preferences.defaultQualityId),
+                onTap: () => _pickQuality(context),
+              ),
+              _chevronRow(
+                icon: Icons.music_note_rounded,
+                title: 'Audio quality',
+                subtitle: '192 kbps · M4A',
+              ),
+              _switchRow(
+                icon: Icons.wifi_rounded,
+                title: 'Wi-Fi only',
+                subtitle: 'Pause on mobile data',
+                value: widget.preferences.autoDownload,
+                onChanged: (value) =>
+                    widget.preferences.setAutoDownload(value),
+              ),
+            ]),
+            _sectionLabel(AppStrings.settingsTranscripts),
+            _card([
+              _chevronRow(
+                icon: Icons.translate_rounded,
+                title: 'Source language',
+                subtitle: 'Auto-detect',
+                onTap: () => _toast('Language auto-detection is on'),
+              ),
+              _switchRow(
+                icon: Icons.schedule_rounded,
+                title: 'Include timestamps',
+                subtitle: 'Keep [mm:ss] markers in TXT export',
+                value: true,
+                onChanged: (_) {},
+              ),
+            ]),
+            _sectionLabel(AppStrings.settingsStorageDevice),
+            _card([
+              _chevronRow(
+                icon: Icons.folder_rounded,
+                title: AppStrings.downloadsPathTitle,
+                subtitle:
+                    '$_usedMb MB used · 18.4 GB available',
+                onTap: () => _toast(AppStrings.settingsDefaultPath),
+              ),
+              _storageBar(),
+            ]),
+            _sectionLabel('PREMIUM'),
+            _card([
+              _chevronRow(
+                icon: Icons.workspace_premium_rounded,
+                iconColor: AppColors.goldPrimary,
+                iconBackground: AppColors.goldSoftBg,
+                title: AppStrings.goPremium,
+                subtitle: 'Batch downloads, no ads, more',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => VipScreen(preferences: widget.preferences),
+                  ),
+                ),
+              ),
+              _chevronRow(
+                icon: Icons.card_giftcard_rounded,
+                iconColor: AppColors.forest,
+                iconBackground: AppColors.sage,
+                title: AppStrings.rewardsTitle,
+                subtitle: 'Earn ad-free time with tasks',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        RewardsScreen(preferences: widget.preferences),
+                  ),
+                ),
+              ),
+            ]),
+            _sectionLabel('SUPPORT & ABOUT'),
+            _card([
+              _chevronRow(
+                icon: Icons.star_rounded,
+                iconColor: AppColors.goldPrimary,
+                iconBackground: AppColors.goldSoftBg,
+                title: AppStrings.rateAppName,
+                onTap: () => _toast('Thanks for the support!'),
+              ),
+              _chevronRow(
+                icon: Icons.share_rounded,
+                title: AppStrings.shareAppName,
+                onTap: () => _toast('Share link copied'),
+              ),
+              _chevronRow(
+                icon: Icons.privacy_tip_rounded,
+                title: AppStrings.privacyPolicy,
+                onTap: () => _toast('Privacy policy is available in the app'),
+              ),
+              _chevronRow(
+                icon: Icons.feedback_rounded,
+                title: 'Feedback',
+                onTap: () => _toast('Send us your feedback'),
+              ),
+            ]),
+            const SizedBox(height: 18),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                _heroCard(),
-                const SizedBox(height: 18),
-                const _SectionLabel(AppStrings.sectionDownloadStorage),
-                _card([
-                  _switchRow(
-                    icon: Icons.download_rounded,
-                    iconColor: AppColors.emeraldAccent,
-                    iconBackground: const Color(0xFFECFDF5),
-                    iconBorder: const Color(0xFFD1FAE5),
-                    title: AppStrings.settingAutoDownload,
-                    subtitle: AppStrings.settingAutoDownloadDesc,
-                    value: widget.preferences.autoDownload,
-                    onChanged: (value) =>
-                        widget.preferences.setAutoDownload(value),
-                  ),
-                  _row(
-                    icon: Icons.high_quality_rounded,
-                    iconColor: const Color(0xFF2563EB),
-                    iconBackground: const Color(0xFFEFF6FF),
-                    iconBorder: const Color(0xFFDBEAFE),
-                    title: AppStrings.settingDefaultQuality,
-                    subtitle: _qualityLabel(
-                      widget.preferences.defaultQualityId,
-                    ),
-                    onTap: () => _pickQuality(context),
-                  ),
-                  _row(
-                    icon: Icons.folder_rounded,
-                    iconColor: AppColors.pinkAccent,
-                    iconBackground: const Color(0xFFFDF2F8),
-                    iconBorder: const Color(0xFFFCE7F3),
-                    title: AppStrings.settingStorageFolder,
-                    subtitle: AppStrings.settingsDefaultPath,
-                  ),
-                  _row(
-                    icon: Icons.delete_outline_rounded,
-                    iconColor: AppColors.redDanger,
-                    iconBackground: const Color(0xFFFEE2E2),
-                    iconBorder: const Color(0xFFFECACA),
-                    title: AppStrings.settingClearCache,
-                    subtitle: '0.0 MB',
-                    trailing: TextButton(
-                      onPressed: () => _toast('Cache cleared'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.redDanger,
-                      ),
-                      child: const Text(
-                        'Clear',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                TextButton(
+                  onPressed: () => _toast(AppStrings.privacyPolicy),
+                  child: Text(
+                    AppStrings.privacyTerms,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.forest,
                     ),
                   ),
-                ]),
-                const SizedBox(height: 18),
-                const _SectionLabel(AppStrings.sectionSupportAbout),
-                _card([
-                  _row(
-                    icon: Icons.system_update_rounded,
-                    iconColor: const Color(0xFF2563EB),
-                    iconBackground: const Color(0xFFEFF6FF),
-                    iconBorder: const Color(0xFFDBEAFE),
-                    title: AppStrings.checkForUpdates,
-                    onTap: () => _toast('You are running the latest version'),
+                ),
+                const SizedBox(width: 24),
+                TextButton(
+                  onPressed: () => _toast('Email msaadakram786@gmail.com'),
+                  child: Text(
+                    AppStrings.helpSupport,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.forest,
+                    ),
                   ),
-                  _row(
-                    icon: Icons.star_rounded,
-                    iconColor: const Color(0xFFEAB308),
-                    iconBackground: const Color(0xFFFEF3C7),
-                    iconBorder: const Color(0xFFFDE68A),
-                    title: AppStrings.rateAppName,
-                    onTap: () => _toast('Thanks for your feedback!'),
-                  ),
-                  _row(
-                    icon: Icons.share_rounded,
-                    iconColor: const Color(0xFF2563EB),
-                    iconBackground: const Color(0xFFEFF6FF),
-                    iconBorder: const Color(0xFFDBEAFE),
-                    title: AppStrings.shareAppName,
-                    onTap: () => _toast('Share link copied'),
-                  ),
-                  _row(
-                    icon: Icons.privacy_tip_rounded,
-                    iconColor: AppColors.emeraldAccent,
-                    iconBackground: const Color(0xFFECFDF5),
-                    iconBorder: const Color(0xFFD1FAE5),
-                    title: AppStrings.privacyPolicy,
-                    onTap: () => _toast('Privacy policy opened'),
-                  ),
-                  _row(
-                    icon: Icons.feedback_rounded,
-                    iconColor: AppColors.pinkAccent,
-                    iconBackground: const Color(0xFFFDF2F8),
-                    iconBorder: const Color(0xFFFCE7F3),
-                    title: 'Feedback',
-                    onTap: () => _toast('Send us your feedback'),
-                  ),
-                  _row(
-                    icon: Icons.apps_rounded,
-                    iconColor: AppColors.purpleAccent,
-                    iconBackground: AppColors.white,
-                    iconBorder: AppColors.cardBorder,
-                    title: AppStrings.moreAppName,
-                    onTap: () => _toast('More apps coming soon'),
-                  ),
-                ]),
+                ),
               ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _toolbar() {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.white,
-        border: Border(bottom: BorderSide(color: AppColors.divider)),
-      ),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.cardBorder),
-            ),
-            child: IconButton(
-              padding: EdgeInsets.zero,
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.arrow_back_rounded,
-                  size: 20, color: AppColors.textColor),
-            ),
-          ),
-          const Expanded(
-            child: Text(
-              AppStrings.settings,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textColor,
+            const SizedBox(height: 10),
+            const Center(
+              child: Text(
+                AppStrings.appVersion,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textMuted,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 38),
-        ],
-      ),
-    );
-  }
-
-  Widget _heroCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0x33FFFFFF)),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF1B1236),
-            AppColors.inkElevated,
-            AppColors.inkSoft,
+            const SizedBox(height: 28),
           ],
         ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x33000000),
-            blurRadius: 12,
-            offset: Offset(0, 4),
-          ),
-        ],
       ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 60,
-                height: 60,
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: const Color(0x26FFFFFF),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: const Color(0x40FFFFFF),
-                    width: 1.5,
-                  ),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(15),
-                  child: Image.asset(
-                    'assets/branding/app_icon.png',
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                      color: AppColors.inkElevated,
-                      child: const Icon(Icons.smart_display_rounded,
-                          color: Colors.white, size: 30),
+    );
+  }
+
+  Widget _buildHeader() {
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(20, 20, 20, 14),
+      child: Text(
+        'Settings',
+        style: TextStyle(
+          fontSize: 27,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.8,
+          color: AppColors.ink,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAccountCard() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+        decoration: const BoxDecoration(
+          color: AppColors.forest,
+          borderRadius: BorderRadius.all(Radius.circular(22)),
+        ),
+        child: const Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Niconico',
+                    style: TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                      color: Colors.white,
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            'Niconico Video Downloader',
-                            style: const TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 7, vertical: 1.5),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(100),
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFFF59E0B), Color(0xFFEAB308)],
-                            ),
-                          ),
-                          child: const Text(
-                            'OFFICIAL',
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.tagOfficialText,
-                            ),
-                          ),
-                        ),
-                      ],
+                  SizedBox(height: 2),
+                  Text(
+                    'Public videos · No account connected',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFFC3D2C7),
                     ),
-                    const SizedBox(height: 2),
-                    const Text(
-                      'Fast & HD Niconico Downloader',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.vipPurpleLight,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0x26FFFFFF),
-                        borderRadius: BorderRadius.circular(100),
-                        border: Border.all(color: const Color(0x40FFFFFF)),
-                      ),
-                      child: const Text(
-                        AppStrings.appVersion,
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: Colors.white,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Container(height: 1, color: const Color(0x33FFFFFF)),
-          const SizedBox(height: 12),
-          const Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '⚡ Fast Engine',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
                   ),
-                ),
+                ],
               ),
-              _Dot(),
-              Expanded(
-                child: Text(
-                  '💎 FULL HD',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.goldBright,
-                  ),
-                ),
-              ),
-              _Dot(),
-              Expanded(
-                child: Text(
-                  '🔒 Secure',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
+            ),
+            Icon(Icons.smart_display_rounded, color: AppColors.lime, size: 22),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _storageBar() {
+    final used = (_usedMb / 18432.0).clamp(0.02, 1.0);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(3),
+        child: LinearProgressIndicator(
+          value: used,
+          minHeight: 4,
+          backgroundColor: AppColors.sageDeep,
+          valueColor: const AlwaysStoppedAnimation<Color>(AppColors.forest),
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1.6,
+          color: AppColors.textMuted,
+        ),
       ),
     );
   }
 
   Widget _card(List<Widget> children) {
     final rows = <Widget>[];
-    for (var index = 0; index < children.length; index++) {
-      if (index > 0) {
-        rows.add(
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: Divider(height: 1),
-          ),
-        );
+    for (var i = 0; i < children.length; i++) {
+      if (i > 0) {
+        rows.add(const Divider(height: 1, indent: 16, endIndent: 16));
       }
-      rows.add(children[index]);
+      rows.add(children[i]);
     }
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: AppColors.cardShadow,
-        border: Border.all(color: AppColors.cardBorder),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.all(Radius.circular(20)),
+        ),
+        child: Column(children: rows),
       ),
-      child: Column(children: rows),
     );
   }
 
-  Widget _row({
+  Widget _chevronRow({
     required IconData icon,
-    required Color iconColor,
-    required Color iconBackground,
-    required Color iconBorder,
     required String title,
     String? subtitle,
-    Widget? trailing,
+    Color? iconColor,
+    Color? iconBackground,
     VoidCallback? onTap,
   }) {
     return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         child: Row(
           children: [
             Container(
               width: 38,
               height: 38,
-              padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
-                color: iconBackground,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: iconBorder),
+                color: iconBackground ?? AppColors.sage,
+                borderRadius: BorderRadius.circular(13),
               ),
-              child: Icon(icon, size: 20, color: iconColor),
+              child: Icon(icon,
+                  size: 19, color: iconColor ?? AppColors.forest),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     title,
                     style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textColor,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.15,
+                      color: AppColors.ink,
                     ),
                   ),
                   if (subtitle != null) ...[
@@ -446,19 +365,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Text(
                       subtitle,
                       style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textColorLight,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w500,
+                        color: AppColors.textColorLight,
                       ),
                     ),
                   ],
                 ],
               ),
             ),
-            ?trailing,
-            if (trailing == null && onTap != null)
-              const Icon(Icons.chevron_right_rounded,
-                  size: 20, color: AppColors.grey),
+            const Icon(Icons.chevron_right_rounded,
+                size: 20, color: AppColors.grey),
           ],
         ),
       ),
@@ -467,49 +384,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _switchRow({
     required IconData icon,
-    required Color iconColor,
-    required Color iconBackground,
-    required Color iconBorder,
     required String title,
     required String subtitle,
     required bool value,
     required ValueChanged<bool> onChanged,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       child: Row(
         children: [
           Container(
             width: 38,
             height: 38,
-            padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-              color: iconBackground,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: iconBorder),
+              color: AppColors.sage,
+              borderRadius: BorderRadius.circular(13),
             ),
-            child: Icon(icon, size: 20, color: iconColor),
+            child: Icon(icon, size: 19, color: AppColors.forest),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textColor,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.15,
+                    color: AppColors.ink,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
                   style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textMuted,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w500,
+                    color: AppColors.textColorLight,
                   ),
                 ),
               ],
@@ -518,8 +432,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Switch(
             value: value,
             onChanged: onChanged,
-            activeThumbColor: AppColors.colorPrimary,
-            activeTrackColor: AppColors.colorTrackSelector,
           ),
         ],
       ),
@@ -530,7 +442,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final selected = await showModalBottomSheet<String>(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
       builder: (context) => SafeArea(
         child: Column(
@@ -545,22 +457,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             for (final quality in _qualities)
               ListTile(
                 title: Text(
                   _qualityLabel(quality),
                   style: const TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 trailing: quality == widget.preferences.defaultQualityId
                     ? const Icon(Icons.check_circle_rounded,
-                        color: AppColors.colorPrimary)
+                        color: AppColors.forest)
                     : null,
                 onTap: () => Navigator.pop(context, quality),
               ),
+            const SizedBox(height: 8),
           ],
         ),
       ),
@@ -574,44 +487,5 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: AppColors.textMuted,
-          letterSpacing: 0.8,
-        ),
-      ),
-    );
-  }
-}
-
-class _Dot extends StatelessWidget {
-  const _Dot();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 3,
-      height: 3,
-      decoration: BoxDecoration(
-        color: const Color(0x1AFFFFFF),
-        shape: BoxShape.circle,
-        border: Border.all(color: const Color(0x24FFFFFF)),
-      ),
-    );
   }
 }

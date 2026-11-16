@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nicovid/app.dart';
 import 'package:nicovid/services/download_service.dart';
@@ -28,7 +29,7 @@ void main() {
     expect(find.text('Nico'), findsOneWidget);
     expect(find.text('Vid'), findsOneWidget);
     expect(find.text('Paste'), findsOneWidget);
-    expect(find.text('Download'), findsWidgets);
+    expect(find.text('Find video'), findsOneWidget);
   });
 
   testWidgets('bottom navigation switches tabs', (tester) async {
@@ -46,9 +47,21 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 600));
 
-    await tester.tap(find.text('Watchlist').last);
+    await tester.tap(find.text('Transcripts').first);
     await tester.pumpAndSettle();
+    expect(find.text('Every word, saved.'), findsOneWidget);
 
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Account'), findsNothing); // sanity: no old layout
+    expect(find.text('Niconico'), findsOneWidget);
+
+    await tester.tap(find.text('Home').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Keep what you love.'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.bookmark_rounded));
+    await tester.pumpAndSettle();
     expect(find.text('Your watchlist is empty'), findsOneWidget);
   });
 }

@@ -7,11 +7,11 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/app_colors.dart';
 import '../core/app_strings.dart';
+import '../core/app_theme.dart';
 import '../models/download_item.dart';
 import '../services/download_service.dart';
 import '../services/preferences_service.dart';
 import '../widgets/download_item_card.dart';
-import '../widgets/empty_state.dart';
 import '../widgets/file_options_sheet.dart';
 
 class DownloadsScreen extends StatefulWidget {
@@ -30,8 +30,9 @@ class DownloadsScreen extends StatefulWidget {
 
 class _DownloadsScreenState extends State<DownloadsScreen> {
   int _tab = 0;
-  Timer? _timer;
   bool _newestFirst = true;
+  String _query = '';
+  Timer? _timer;
 
   @override
   void initState() {
@@ -51,212 +52,479 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     final all = List<DownloadItem>.from(widget.downloadService.history);
     final filtered = switch (_tab) {
       1 => all.where((item) => item.type == MediaType.video).toList(),
-      2 => all.where((item) => item.type == MediaType.image).toList(),
-      3 => all.where((item) => item.type == MediaType.audio).toList(),
-      4 => all.where((item) => item.type == MediaType.subtitle).toList(),
+      2 => all.where((item) => item.type == MediaType.audio).toList(),
+      3 => all.where((item) => item.type != MediaType.video && item.type != MediaType.audio).toList(),
       _ => all,
     };
-    filtered.sort((a, b) => _newestFirst
+    final query = _query.trim().toLowerCase();
+    final searched = query.isEmpty
+        ? filtered
+        : filtered
+            .where((item) => item.title.toLowerCase().contains(query))
+            .toList();
+    searched.sort((a, b) => _newestFirst
         ? b.createdAt.compareTo(a.createdAt)
         : a.createdAt.compareTo(b.createdAt));
-    return filtered;
+    return searched;
   }
+
+  int get _activeCount => widget.downloadService.activeDownloads.length;
+
+  int get _totalBytes => widget.downloadService.history
+      .fold<int>(0, (sum, item) => sum + item.sizeBytes);
 
   @override
   Widget build(BuildContext context) {
     final items = _items;
-    return SafeArea(
-      bottom: false,
-      child: Column(
-        children: [
-          _buildToolbar(),
-          _buildTabs(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-            child: Row(
-              children: [
-                Text(
-                  '${items.length} files',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textColorLight,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const Spacer(),
-                InkWell(
-                  onTap: () => setState(() => _newestFirst = !_newestFirst),
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                    child: Row(
+    return ColoredBox(
+      color: AppColors.bg,
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            _buildHeader(context),
+            _buildStatsCard(context),
+            _buildSearchField(),
+            _buildTabs(),
+            Expanded(
+              child: items.isEmpty && _activeCount == 0
+                  ? _buildEmptyState(context)
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(0, 4, 0, 24),
                       children: [
-                        const Icon(Icons.swap_vert_rounded,
-                            size: 15, color: AppColors.textColorLight),
-                        const SizedBox(width: 4),
-                        Text(
-                          AppStrings.sortBy,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textColorLight,
-                            fontWeight: FontWeight.w500,
+                        if (_activeCount > 0) _buildActiveSection(),
+                        if (items.isNotEmpty)
+                          const Padding(
+                            padding: EdgeInsets.fromLTRB(20, 14, 20, 8),
+                            child: Text(
+                              AppStrings.savedOnDevice,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.8,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                          ),
+                        for (final item in items)
+                          DownloadItemCard(
+                            item: item,
+                            onTap: () => _openOptions(item),
+                          ),
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(24, 18, 24, 0),
+                          child: Text(
+                            AppStrings.downloadsKeepNote,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.textMuted,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ),
-              ],
             ),
-          ),
-          Expanded(
-            child: items.isEmpty
-                ? _buildEmptyState()
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(0, 4, 0, 24),
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final item = items[index];
-                      return DownloadItemCard(
-                        item: item,
-                        onTap: () => _openOptions(item),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildToolbar() {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.white,
-        border: Border(bottom: BorderSide(color: AppColors.divider)),
-      ),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    const Text(
-                      AppStrings.appNamePrefix,
-                      style: TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.8,
-                        color: AppColors.textColor,
-                      ),
-                    ),
-                    const Text(
-                      AppStrings.appNameSuffix,
-                      style: TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.8,
-                        color: AppColors.colorPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  AppStrings.downloadedMediaSubtitle,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textColorLight,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTabs() {
-    const labels = [
-      AppStrings.tabAll,
-      AppStrings.tabVideo,
-      AppStrings.tabPhoto,
-      AppStrings.tabMusic,
-      AppStrings.tabText,
-    ];
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.white,
-        border: Border(bottom: BorderSide(color: AppColors.divider)),
-      ),
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-      child: Container(
-        height: 44,
-        padding: const EdgeInsets.all(5),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceTint,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          children: [
-            for (var index = 0; index < labels.length; index++) ...[
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => setState(() => _tab = index),
-                  behavior: HitTestBehavior.opaque,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: _tab == index ? AppColors.white : Colors.transparent,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: _tab == index
-                            ? AppColors.cardBorder
-                            : Colors.transparent,
-                      ),
-                      boxShadow: _tab == index ? AppColors.chipShadow : null,
-                    ),
-                    child: Text(
-                      labels[index],
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight:
-                            _tab == index ? FontWeight.w800 : FontWeight.w600,
-                        color: _tab == index
-                            ? AppColors.colorPrimaryDark
-                            : AppColors.textColorLight,
-                        letterSpacing: -0.1,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              if (index != labels.length - 1) const SizedBox(width: 2),
-            ],
           ],
         ),
       ),
     );
   }
 
-  Widget _buildEmptyState() {
-    return const EmptyState(
-      icon: Icons.download_rounded,
-      title: AppStrings.noDownloadsYet,
-      message: AppStrings.noDownloadsMessage,
-      accent: AppColors.colorPrimary,
-      softAccent: AppColors.colorPrimarySoft,
+  Widget _buildHeader(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 12, 12),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Text(
+              'Downloads',
+              style: TextStyle(
+                fontSize: 27,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.8,
+                color: AppColors.ink,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: AppStrings.sortBy,
+            onPressed: () => setState(() => _newestFirst = !_newestFirst),
+            icon: Icon(
+              _newestFirst
+                  ? Icons.arrow_downward_rounded
+                  : Icons.arrow_upward_rounded,
+              color: AppColors.forest,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Clear history',
+            onPressed: _confirmClearHistory,
+            icon: const Icon(Icons.more_vert_rounded, color: AppColors.ink),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatsCard(BuildContext context) {
+    final count = widget.downloadService.history.length;
+    final mb = (_totalBytes / (1024 * 1024)).ceil();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+        decoration: const BoxDecoration(
+          color: AppColors.forest,
+          borderRadius: BorderRadius.all(Radius.circular(22)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    AppStrings.offlineCollection,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.6,
+                      color: AppColors.lime,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    count == 1 ? '1 saved' : '$count saved',
+                    style: const TextStyle(
+                      fontFamily: AppTheme.displayFontFamily,
+                      fontSize: 27,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.8,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              '$mb MB\non device',
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                fontSize: 11.5,
+                height: 1.45,
+                color: Color(0xFFC3D2C7),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchField() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Container(
+        height: 50,
+        decoration: const BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.all(Radius.circular(999)),
+        ),
+        child: Row(
+          children: [
+            const SizedBox(width: 16),
+            const Icon(Icons.search_rounded, size: 21, color: AppColors.textMuted),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextField(
+                onChanged: (value) => setState(() => _query = value),
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.ink,
+                ),
+                decoration: const InputDecoration(
+                  hintText: 'Search downloads',
+                  hintStyle: TextStyle(
+                    color: AppColors.textMuted,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: EdgeInsets.zero,
+                  isDense: true,
+                ),
+              ),
+            ),
+            if (_query.isNotEmpty)
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: () => setState(() => _query = ''),
+                icon: const Icon(Icons.close_rounded,
+                    size: 18, color: AppColors.textMuted),
+              ),
+            const SizedBox(width: 4),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTabs() {
+    final labels = [
+      ('All', 0),
+      ('Video', 1),
+      ('Audio', 2),
+      ('Other', 3),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: Row(
+        children: [
+          for (final (label, index) in labels) ...[
+            Expanded(
+              child: GestureDetector(
+                onTap: () => setState(() => _tab = index),
+                behavior: HitTestBehavior.opaque,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  height: 38,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _tab == index ? AppColors.forest : AppColors.sage,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.1,
+                      color: _tab == index
+                          ? Colors.white
+                          : AppColors.forestDeep,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if ((label, index) != labels.last) const SizedBox(width: 6),
+          ],
+          const SizedBox(width: 6),
+          _activePill(),
+        ],
+      ),
+    );
+  }
+
+  Widget _activePill() {
+    return Container(
+      height: 38,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: _tab == 99 ? AppColors.forest : AppColors.sage,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.bolt_rounded, size: 15, color: AppColors.forestDeep),
+          const SizedBox(width: 4),
+          Text(
+            'Active $_activeCount',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: AppColors.forestDeep,
+              letterSpacing: -0.1,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActiveSection() {
+    final jobs = widget.downloadService.activeDownloads;
+    if (jobs.isEmpty) return const SizedBox.shrink();
+    final job = jobs.first;
+    final total = job.totalBytes;
+    final received = job.receivedBytes;
+    final fraction = total > 0 ? (received / total).clamp(0.0, 1.0) : 0.0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        decoration: const BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.all(Radius.circular(20)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'DOWNLOADING',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.6,
+                color: AppColors.forest,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              job.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.2,
+                color: AppColors.ink,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'MP4 · ${job.videoId}',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textColorLight,
+              ),
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: fraction == 0 ? null : fraction,
+                minHeight: 5,
+                backgroundColor: AppColors.sageDeep,
+                valueColor: const AlwaysStoppedAnimation<Color>(AppColors.lime),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${formatFileSize(received)} of ${formatFileSize(total)}',
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: AppColors.textColorLight,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
+          child: IntrinsicHeight(
+            child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.max,
+          children: [
+            Container(
+              width: 92,
+              height: 92,
+              decoration: const BoxDecoration(
+                color: AppColors.lime,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.download_rounded,
+                size: 40,
+                color: AppColors.forestDeep,
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              AppStrings.downloadsEmptyTitle,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.4,
+                height: 1.2,
+                color: AppColors.ink,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              AppStrings.downloadsEmptyMessage,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                color: AppColors.textColorLight,
+                fontWeight: FontWeight.w500,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 18),
+            FilledButton(
+              onPressed: () => Navigator.popUntil(
+                context,
+                (route) => route.isFirst,
+              ),
+              child: const Text(AppStrings.pasteFirstLink),
+            ),
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              decoration: BoxDecoration(
+                color: AppColors.white,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    AppStrings.controlledFilesTitle,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.1,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    AppStrings.controlledFilesBody,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      height: 1.4,
+                      color: AppColors.textColorLight,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              '${AppStrings.ctrlVideo} · ${AppStrings.ctrlAudio} · ${AppStrings.ctrlTranscripts}',
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: AppColors.textMuted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -307,6 +575,31 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     }
   }
 
+  Future<void> _confirmClearHistory() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clear downloads history?'),
+        content: const Text(
+          'This removes the history list but keeps the files on your device.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text(AppStrings.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await widget.downloadService.clearHistory();
+    if (mounted) setState(() {});
+  }
+
   Future<String?> _promptRename(DownloadItem item) async {
     final controller = TextEditingController(text: item.title);
     return showDialog<String>(
@@ -314,7 +607,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       builder: (context) => AlertDialog(
         title: const Text(
           AppStrings.rename,
-          style: TextStyle(fontWeight: FontWeight.w700),
+          style: TextStyle(fontWeight: FontWeight.w800),
         ),
         content: TextField(
           controller: controller,
@@ -341,7 +634,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       builder: (context) => AlertDialog(
         title: const Text(
           AppStrings.deleteMediaTitle,
-          style: TextStyle(fontWeight: FontWeight.w700),
+          style: TextStyle(fontWeight: FontWeight.w800),
         ),
         content: const Text(AppStrings.deleteMediaMessage),
         actions: [
@@ -369,19 +662,6 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 }
-
-String formatFileSize(int bytes) {
-  if (bytes <= 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB'];
-  var size = bytes.toDouble();
-  var unit = 0;
-  while (size >= 1024 && unit < units.length - 1) {
-    size /= 1024;
-    unit++;
-  }
-  return '${size.toStringAsFixed(unit == 0 ? 0 : 1)} ${units[unit]}';
-}
-
 bool fileExists(String path) {
   try {
     return File(path).existsSync();

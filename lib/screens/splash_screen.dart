@@ -7,6 +7,7 @@ import '../services/niconico_service.dart';
 import '../services/preferences_service.dart';
 import '../services/transcript_service.dart';
 import 'home_shell.dart';
+import '../core/app_colors.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({
@@ -30,18 +31,20 @@ class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _progress;
+  late final Animation<double> _fade;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2200),
+      duration: const Duration(milliseconds: 1900),
     );
     _controller.forward();
     _progress = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
     );
+    _fade = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed) {
         _openHome();
@@ -50,11 +53,11 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _openHome() async {
-    await Future<void>.delayed(const Duration(milliseconds: 250));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
-        transitionDuration: const Duration(milliseconds: 350),
+        transitionDuration: const Duration(milliseconds: 450),
         pageBuilder: (_, animation, _) => FadeTransition(
           opacity: animation,
           child: HomeShell(
@@ -79,94 +82,55 @@ class _SplashScreenState extends State<SplashScreen>
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+          gradient: RadialGradient(
+            center: Alignment(0, -0.35),
+            radius: 1.35,
             colors: [
-              Color(0xFF0A0514),
-              Color(0xFF1B0B33),
-              Color(0xFF2E1065),
+              Color(0xFF24382F),
+              AppColors.forest,
+              AppColors.forestDeep,
             ],
+            stops: [0.0, 0.55, 1.0],
           ),
         ),
         child: SafeArea(
           child: Stack(
             children: [
-              Align(
-                alignment: const Alignment(0, -0.28),
+              Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 132,
-                      height: 132,
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: const Color(0x14FFFFFF),
-                        borderRadius: BorderRadius.circular(36),
-                        border: Border.all(
-                          color: const Color(0x33FFFFFF),
-                          width: 1.2,
+                    FadeTransition(
+                      opacity: _fade,
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 26),
+                        width: 9,
+                        height: 9,
+                        decoration: const BoxDecoration(
+                          color: AppColors.lime,
+                          shape: BoxShape.circle,
                         ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x998B2FE8),
-                            blurRadius: 42,
-                            spreadRadius: 2,
-                            offset: Offset(0, 12),
-                          ),
-                          BoxShadow(
-                            color: Color(0x66000000),
-                            blurRadius: 18,
-                            offset: Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(30),
-                        child: const _AppIcon(),
                       ),
                     ),
-                    const SizedBox(height: 20),
                     const Text(
                       AppStrings.appName,
                       style: TextStyle(
                         fontFamily: AppTheme.displayFontFamily,
-                        fontSize: 32,
-                        fontWeight: FontWeight.w900,
+                        fontSize: 44,
+                        fontWeight: FontWeight.w600,
                         color: Colors.white,
-                        letterSpacing: 0.8,
+                        letterSpacing: -1.4,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 10),
                     const Text(
-                      AppStrings.splashTagline,
+                      'Video, audio, and every word.',
                       style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.white,
+                        fontSize: 14,
+                        color: Color(0xFFB9CDC0),
                         fontWeight: FontWeight.w500,
-                        letterSpacing: 0.4,
+                        letterSpacing: 0.1,
                       ),
-                    ),
-                    const SizedBox(height: 22),
-                    const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _FeaturePill(
-                          icon: Icons.bolt_rounded,
-                          label: 'High Speed',
-                        ),
-                        SizedBox(width: 8),
-                        _FeaturePill(
-                          icon: Icons.hd_rounded,
-                          label: 'Full HD',
-                        ),
-                        SizedBox(width: 8),
-                        _FeaturePill(
-                          icon: Icons.shield_rounded,
-                          label: 'Secure',
-                        ),
-                      ],
                     ),
                   ],
                 ),
@@ -174,7 +138,7 @@ class _SplashScreenState extends State<SplashScreen>
               Align(
                 alignment: Alignment.bottomCenter,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(48, 0, 48, 36),
+                  padding: const EdgeInsets.fromLTRB(48, 0, 48, 42),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -184,34 +148,22 @@ class _SplashScreenState extends State<SplashScreen>
                           borderRadius: BorderRadius.circular(4),
                           child: LinearProgressIndicator(
                             value: _progress.value,
-                            minHeight: 4,
-                            backgroundColor: const Color(0x33FFFFFF),
-                            valueColor:
-                                const AlwaysStoppedAnimation<Color>(Colors.white),
+                            minHeight: 3,
+                            backgroundColor: const Color(0x2EFFFFFF),
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                              AppColors.lime,
+                            ),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      AnimatedBuilder(
-                        animation: _progress,
-                        builder: (context, child) => Text(
-                          _statusText(_progress.value),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Colors.white,
-                            fontWeight: FontWeight.w500,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 28),
+                      const SizedBox(height: 14),
                       const Text(
                         'FROM',
                         style: TextStyle(
                           fontSize: 9,
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 2.5,
+                          color: Color(0x99FFFFFF),
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 3.0,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -219,9 +171,19 @@ class _SplashScreenState extends State<SplashScreen>
                         AppStrings.developerName,
                         style: TextStyle(
                           fontSize: 11,
-                          color: Colors.white,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: 0.8,
+                          color: Color(0xCCFFFFFF),
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1.1,
+                        ),
+                      ),
+                      const SizedBox(height: 26),
+                      const Text(
+                        AppStrings.forNiconico,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: Color(0x66FFFFFF),
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 2.6,
                         ),
                       ),
                     ],
@@ -232,63 +194,6 @@ class _SplashScreenState extends State<SplashScreen>
           ),
         ),
       ),
-    );
-  }
-
-  static String _statusText(double value) {
-    if (value < 0.35) return 'Loading media engine...';
-    if (value < 0.7) return 'Preparing downloader...';
-    if (value < 0.95) return 'Almost ready...';
-    return 'Ready';
-  }
-}
-
-class _FeaturePill extends StatelessWidget {
-  const _FeaturePill({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 30,
-      padding: const EdgeInsets.symmetric(horizontal: 11),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: const Color(0x2BFFFFFF),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0x38FFFFFF)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: Colors.white),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11,
-              color: Colors.white,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AppIcon extends StatelessWidget {
-  const _AppIcon();
-
-  @override
-  Widget build(BuildContext context) {
-    return Image.asset(
-      'assets/branding/app_icon.png',
-      fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) =>
-          const Icon(Icons.smart_display_rounded, color: Colors.white, size: 48),
     );
   }
 }

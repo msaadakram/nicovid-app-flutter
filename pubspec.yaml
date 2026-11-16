@@ -39,11 +39,19 @@ flutter:
   fonts:
     - family: PlusJakartaSans
       fonts:
+        - asset: assets/fonts/plus_jakarta_sans_regular.ttf
+          weight: 400
         - asset: assets/fonts/plus_jakarta_sans_medium.ttf
           weight: 500
+        - asset: assets/fonts/plus_jakarta_sans_semibold.ttf
+          weight: 600
         - asset: assets/fonts/plus_jakarta_sans_bold.ttf
           weight: 700
-    - family: Lato
+        - asset: assets/fonts/plus_jakarta_sans_extrabold.ttf
+          weight: 800
+    - family: Fraunces
       fonts:
-        - asset: assets/fonts/lato_black.ttf
-          weight: 900
+        - asset: assets/fonts/fraunces_semibold.ttf
+          weight: 600
+        - asset: assets/fonts/fraunces_bold.ttf
+          weight: 700

@@ -8,7 +8,8 @@ import '../services/preferences_service.dart';
 import '../services/transcript_service.dart';
 import 'downloads_screen.dart';
 import 'home_screen.dart';
-import 'watchlist_screen.dart';
+import 'settings_screen.dart';
+import 'transcripts_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({
@@ -53,12 +54,16 @@ class HomeShellState extends State<HomeShell> {
             transcriptService: widget.transcriptService,
             initialUrl: widget.initialUrl,
           ),
-          WatchlistScreen(
+          DownloadsScreen(
             preferences: widget.preferences,
-            niconicoService: widget.niconicoService,
             downloadService: widget.downloadService,
           ),
-          DownloadsScreen(
+          TranscriptsScreen(
+            preferences: widget.preferences,
+            downloadService: widget.downloadService,
+            onGenerate: () => goToTab(0),
+          ),
+          SettingsScreen(
             preferences: widget.preferences,
             downloadService: widget.downloadService,
           ),
@@ -84,16 +89,15 @@ class _BottomNavBar extends StatelessWidget {
       top: false,
       minimum: const EdgeInsets.fromLTRB(14, 6, 14, 10),
       child: Container(
-        height: 66,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        height: 68,
+        padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: AppColors.cardBorder),
+          color: AppColors.forest,
+          borderRadius: BorderRadius.circular(22),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x1F0F172A),
-              blurRadius: 28,
+              color: Color(0x38000000),
+              blurRadius: 24,
               offset: Offset(0, 10),
             ),
           ],
@@ -107,16 +111,22 @@ class _BottomNavBar extends StatelessWidget {
               onTap: () => onSelected(0),
             ),
             _NavItem(
-              icon: Icons.bookmark_rounded,
-              label: AppStrings.navStatus,
+              icon: Icons.download_rounded,
+              label: AppStrings.navDownloads,
               active: currentIndex == 1,
               onTap: () => onSelected(1),
             ),
             _NavItem(
-              icon: Icons.download_rounded,
-              label: AppStrings.navDownloads,
+              icon: Icons.notes_rounded,
+              label: AppStrings.navTranscripts,
               active: currentIndex == 2,
               onTap: () => onSelected(2),
+            ),
+            _NavItem(
+              icon: Icons.settings_rounded,
+              label: AppStrings.navSettings,
+              active: currentIndex == 3,
+              onTap: () => onSelected(3),
             ),
           ],
         ),
@@ -140,39 +150,41 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = active ? AppColors.colorPrimaryDark : AppColors.bottomNavInactive;
+    const activeText = AppColors.forestDeep;
+    const inactiveText = Color(0xFFDCE5DC);
     return Expanded(
       child: Tooltip(
         message: label,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          splashColor: AppColors.colorPrimary.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(17),
+          splashColor: Colors.white.withValues(alpha: 0.12),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
-            margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
             decoration: BoxDecoration(
-              color: active ? AppColors.colorPrimarySoft : Colors.transparent,
+              color: active ? AppColors.lime : Colors.transparent,
               borderRadius: BorderRadius.circular(17),
             ),
-            child: Row(
+            child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 22, color: color),
-                const SizedBox(width: 7),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: color,
-                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                      letterSpacing: -0.1,
-                    ),
+                Icon(
+                  icon,
+                  size: 21,
+                  color: active ? activeText : inactiveText,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: active ? activeText : inactiveText,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.1,
                   ),
                 ),
               ],

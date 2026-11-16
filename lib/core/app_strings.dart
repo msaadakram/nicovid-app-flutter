@@ -133,4 +133,82 @@ class AppStrings {
   static const String downloadNow = 'Download';
   static const String setDefaultResolution =
       'Set Default Resolution & Auto Download';
+
+  // ── NicoSave-derived redesign copy ─────────
+  static const String forNiconico = 'FOR NICONICO';
+  static const String homeHeadline = 'Keep what you love.';
+  static const String homeSub = 'Video, audio, and every word.';
+  static const String startWithLink = 'START WITH A LINK';
+  static const String nextOfflineFavorite = 'Your next offline favorite';
+  static const String findVideo = 'Find video';
+  static const String recentDownloadsLabel = 'RECENT DOWNLOADS';
+  static const String viewAll = 'View all';
+  static const String responsibleCaption =
+      'Download only content you own or have permission to save. Respect Niconico\'s terms.';
+
+  static const String offlineCollection = 'YOUR OFFLINE COLLECTION';
+  static const String savedOnDevice = 'SAVED ON DEVICE';
+  static const String savedSuffix = 'MB on device';
+  static const String downloadsKeepNote =
+      'Files stay on your device until you remove them.';
+  static const String downloadsEmptyTitle = 'Your offline library starts here';
+  static const String downloadsEmptyMessage =
+      'Save a Niconico video or audio track, then find it here anytime.';
+  static const String pasteFirstLink = 'Paste your first link';
+  static const String controlledFilesTitle = "You're in control of your files";
+  static const String controlledFilesBody =
+      'Choose a save folder before downloading. NicoVid only asks for access when needed.';
+  static const String ctrlVideo = 'Video';
+  static const String ctrlAudio = 'Audio';
+  static const String ctrlTranscripts = 'Transcripts';
+
+  static const String transcriptsHeadline = 'Every word, saved.';
+  static const String transcriptsSub =
+      'Read, search, and export your transcripts.';
+  static const String transcriptsSearchHint = 'Search titles or transcript text';
+  static const String transcriptsFilterAll = 'All';
+  static const String transcriptsFilterReady = 'Ready';
+  static const String transcriptsReady = 'Ready';
+  static const String newTranscript = 'New transcript';
+  static const String transcriptsEmptyTitle = 'No transcripts yet';
+  static const String transcriptsEmptyMessage =
+      'Generate a transcript from any Niconico video — AI reads the comments and timed text for you.';
+  static const String transcriptsGenerate = 'Generate from a link';
+  static const String transcriptReady = 'Transcript ready';
+  static const String transcriptSearchHint = 'Search in transcript';
+  static const String exportFormat = 'Export format';
+  static const String downloadTranscript = 'Download transcript';
+  static const String transcribeAudio = 'Transcribing audio';
+  static const String turnSoundIntoText = 'Turning sound into text';
+
+  static const String unavailableTitle = "This video isn't available";
+  static const String unavailableBody =
+      "I couldn't access the video from your link.\nYour existing downloads are safe.";
+  static const String unavailableChecksTitle = 'A few things to check';
+  static const String unavailableTryAgain = 'Try again';
+  static const String unavailableEditLink = 'Edit link';
+  static const String unavailableFoot =
+      'Only download content you have permission to save.';
+
+  static const String navTranscripts = 'Transcripts';
+  static const String navSettings = 'Settings';
+
+  static const String settingsDownloadDefaults = 'DOWNLOAD DEFAULTS';
+  static const String settingsTranscripts = 'TRANSCRIPTS';
+  static const String settingsStorageDevice = 'STORAGE & DEVICE';
+  static const String downloadsPathTitle = 'Downloads / NicoVid';
+  static const String privacyTerms = 'Privacy & terms';
+  static const String helpSupport = 'Help & support';
+
+  static const String watchlistSavedVideos = 'saved videos';
+
+  static const String downloadDetails = 'Download details';
+  static const String fileName = 'File name';
+  static const String location = 'Location';
+  static const String connection = 'Connection';
+  static const String transcriptQueued = 'Transcript queued';
+  static const String transcriptQueuedSub =
+      'Starts automatically when the video is saved.';
+  static const String leavePageCaption = 'You can leave this page while downloading.';
+  static const String backgroundDownload = 'Background download';
 }

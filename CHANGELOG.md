@@ -70,3 +70,48 @@ Initial release: Niconico link parsing, quality selection, FFmpeg-backed
 downloads (video/audio/thumbnail/subtitle), watchlist, downloads manager,
 in-app player, NicoVid VIP and Rewards Center UI, settings, deep-link
 handling.
+
+### Changed (UI redesign — "NicoSave" system, rebranded NicoVid)
+- Full re-skin to the NicoSave editorial design system: warm off-white
+  canvas, near-black forest for brand surfaces, one confident lime accent
+  for actions and progress (single "lime per screen" rule), Fraunces
+  (display serif) + Plus Jakarta Sans (UI sans) typography.
+- Navigation: new floating 4-tab dark bar — Home, Downloads, Transcripts,
+  Settings — with lime active pill. Watchlist now opens from the home
+  header bookmark action.
+- Home: "Keep what you love." editorial hero, forest hero card with
+  "START WITH A LINK", lime CTA, real recent-downloads list from history.
+- Downloads: forest "YOUR OFFLINE COLLECTION" stat card, live search,
+  filter chips, active-job card, saved-files list, gallery-style empty
+  state with the lime download disc.
+- New Transcripts tab: searchable, filterable transcript library backed by
+  saved subtitle files; new `TranscriptReaderScreen` — timed cues, live
+  search, TXT/SRT segmented export with share.
+- New Download options full-page flow: one screen with Video / Audio /
+  Transcript modes, settings rows, save-location row, dark CTA.
+- New full-screen download experience ("Download details"): live forest
+  progress card, pause/resume/cancel, details list, transcript queued note.
+- New full-page "This video isn't available" error state replacing raw
+  toasts for parse failures.
+- Settings: account card, DOWNLOAD DEFAULTS / TRANSCRIPTS /
+  STORAGE & DEVICE / PREMIUM sections, storage meter.
+- Fonts: Fraunces (display) + Plus Jakarta Sans subsets (weights 400–800),
+  static instances generated from variable sources (OFL).
+- Widget tests updated to the new visual system
+
+### Added (design deliverables)
+- `store/ui/`: 11 golden-rendered screens (Splash, Home, Downloads,
+  Transcripts, Settings, Download options, Transcript reader, Video
+  unavailable, Watchlist, VIP, Rewards), a contact sheet, and a 14-page
+  PDF design deck (`NicoVid-UI-Design.pdf`) — cover, design tokens,
+  gallery and one page per screen.
+
+### Fixed (rendering)
+- Golden tests now render with real brand fonts via
+  `test/flutter_test_config.dart` (previously every text rendered as the
+  Ahem test-font boxes); app theme uses an explicit text theme (the
+  `TextTheme.apply` path silently dropped font families in this SDK).
+- Downloads empty-state overflow on small screens; shared `formatFileSize`
+  deduplicated; transcript parser no longer risks catastrophic regex
+  backtracking (block-wise parsing).
+
