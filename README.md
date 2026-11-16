@@ -25,13 +25,22 @@ No login, no account, no desktop software.
 
 ## Screens
 
-| | |
+| Screen | Path |
 |---|---|
-| Home — paste/share a link, preview & pick quality | `lib/screens/home_screen.dart` |
-| Watchlist — saved for later | `lib/screens/watchlist_screen.dart` |
-| Downloads — filter by media type, local file actions | `lib/screens/downloads_screen.dart` |
+| Home — paste/share a link, pick quality, recent history | `lib/screens/home_screen.dart` |
+| Download options — Video / Audio / Transcript in one page | `lib/screens/download_options_screen.dart` |
+| Download details — live forest progress card | `lib/screens/download_progress_screen.dart` |
+| Downloads — filter chips, search, active jobs, file actions | `lib/screens/downloads_screen.dart` |
+| Transcripts — library, search, export; dedicated reader | `lib/screens/transcripts_screen.dart`, `lib/screens/transcript_reader_screen.dart` |
+| Settings — account, defaults, storage meter, premium | `lib/screens/settings_screen.dart` |
+| Watchlist — saved for later (home header bookmark) | `lib/screens/watchlist_screen.dart` |
 | VIP / Rewards — premium & tasks | `lib/screens/vip_screen.dart`, `lib/screens/rewards_screen.dart` |
-| Settings — quality, auto-download, about | `lib/screens/settings_screen.dart` |
+| Video unavailable — full-page error state | `lib/screens/video_unavailable_screen.dart` |
+
+**Design system:** forest `#182B27`, lime `#D2F382`, warm canvas `#F4F6F3`,
+Fraunces (display) + Plus Jakarta Sans (UI). Full mockups and the design deck
+live in `store/ui/` (11 golden-rendered screens, contact sheet, and a
+14-page PDF).
 
 ## Getting started
 
