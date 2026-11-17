@@ -22,9 +22,9 @@ void main() {
     expect(find.text('NicoVid'), findsOneWidget);
     expect(find.text('FROM'), findsOneWidget);
 
-    await tester.pump(const Duration(milliseconds: 2400));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 2750));
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pumpAndSettle();
 
     expect(find.text('Nico'), findsOneWidget);
     expect(find.text('Vid'), findsOneWidget);
@@ -43,9 +43,9 @@ void main() {
         downloadService: DownloadService(),
       ),
     );
-    await tester.pump(const Duration(milliseconds: 2400));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 2750));
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Transcripts').first);
     await tester.pumpAndSettle();

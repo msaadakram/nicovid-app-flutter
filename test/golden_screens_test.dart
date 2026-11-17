@@ -42,7 +42,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await pumpApp(tester);
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 1550));
     await expectLater(
       find.byType(NicoVidApp),
       matchesGoldenFile('goldens/00_splash.png'),
@@ -53,8 +53,8 @@ void main() {
     await tester.pumpWidget(
       await pumpApp(tester),
     );
-    await tester.pump(const Duration(milliseconds: 2400));
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 2750));
+    await tester.pump(const Duration(milliseconds: 900));
     await tester.pumpAndSettle();
   }
 
