@@ -9,7 +9,7 @@ class AppColors {
   const AppColors._();
 
   // ── Canvas & surfaces ──────────────────────
-  static const Color bg = Color(0xFFF4F6F3);
+  static const Color bg = Color(0xFFFFFFFF);
   static const Color white = Color(0xFFFFFFFF);
   static const Color surface = Color(0xFFFFFFFF);
   static const Color cardBg = Color(0xFFFFFFFF);
