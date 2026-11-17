@@ -5,12 +5,7 @@ class AppStrings {
   static const String appNamePrefix = 'Nico';
   static const String appNameSuffix = 'Vid';
   static const String appName = 'NicoVid';
-  static const String tagline = 'Fast & HD Niconico Downloader';
-  static const String splashTagline = 'Save Niconico Videos in HD';
 
-  static const String featureFast = '⚡ Fast Engine';
-  static const String featureFullHd = '💎 FULL HD';
-  static const String featureSafe = '🔒 Secure';
 
   static const String pasteLink = 'Paste Niconico video link here...';
   static const String paste = 'Paste';
@@ -32,16 +27,12 @@ class AppStrings {
   static const String navDownloads = 'Downloads';
 
   static const String easyToDownload = 'Easy to Download';
-  static const String easyToDownloadSubtitle = 'No login · High Speed · HD Quality';
+  static const String easyToDownloadSubtitle = 'No login · MP4 quality · Transcripts';
   static const String step1Share = 'Tap share';
   static const String step2Copy = 'Copy Link';
   static const String step3Open = 'Open NicoVid';
   static const String viewMoreTutorials = 'View More Tutorials';
 
-  static const String goPremium = 'Go Premium';
-  static const String removeAllAds = 'Remove All Ads';
-  static const String vipBannerDesc = 'Faster downloads, unlimited saves and more!';
-  static const String vipCapsule = 'VIP';
 
   static const String downloadedMediaSubtitle = 'Your Downloaded Media';
   static const String noDownloadsYet = 'No downloads yet';
@@ -76,25 +67,7 @@ class AppStrings {
   static const String developerName = 'SoftTex Solutions';
   static const String appVersion = 'Version 1.0';
 
-  static const String vipToolbarTitle = 'NicoVid VIP';
-  static const String vipHeaderTitle = 'Unlock All VIP Features';
-  static const String vipHeaderDesc = 'No ads, batch downloads & full access';
-  static const String vipHeroTitle = 'Unlock All-Access VIP';
-  static const String vipChoosePlan = 'Choose Your Plan ✦';
-  static const String vipWeekly = 'Weekly';
-  static const String vipMonthly = 'Monthly';
-  static const String vipYearly = 'Yearly';
-  static const String vipRestorePurchases = 'Restore Purchases';
-  static const String vipSubscribeNow = 'Subscribe Now';
-  static const String vipBtnStartTrial = 'Start 3-Day Free Trial';
-  static const String vipTermsOfService = 'Terms of Service';
-  static const String vipPrivacyPolicy = 'Privacy Policy';
-  static const String vipStatusActive = '👑 VIP Active • All Features Unlocked';
 
-  static const String rewardsTitle = 'Rewards Center';
-  static const String rewardsHeroTitle = 'Earn Ad-Free Time';
-  static const String rewardsHeroSubtitle =
-      'Complete optional tasks to unlock temporary ad-free mode.';
 
   static const String contentDisclaimerTitle = 'Responsible Downloading';
   static const String contentDisclaimerBody =

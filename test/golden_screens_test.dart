@@ -9,8 +9,6 @@ import 'package:nicovid/models/nico_video.dart';
 import 'package:nicovid/screens/download_options_screen.dart';
 import 'package:nicovid/screens/transcript_reader_screen.dart';
 import 'package:nicovid/screens/video_unavailable_screen.dart';
-import 'package:nicovid/screens/vip_screen.dart';
-import 'package:nicovid/screens/rewards_screen.dart';
 import 'package:nicovid/screens/watchlist_screen.dart';
 import 'package:nicovid/services/download_service.dart';
 import 'package:nicovid/services/niconico_service.dart';
@@ -273,39 +271,5 @@ This narrow lane has been unchanged for over two hundred years.
     );
   });
 
-
-  testWidgets('09 vip', (tester) async {
-    tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    final preferences = await PreferencesService.load();
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: Scaffold(body: VipScreen(preferences: preferences)),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await expectLater(find.byType(VipScreen), matchesGoldenFile('goldens/09_vip.png'));
-  });
-
-  testWidgets('10 rewards', (tester) async {
-    tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    final preferences = await PreferencesService.load();
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: Scaffold(body: RewardsScreen(preferences: preferences)),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await expectLater(find.byType(RewardsScreen), matchesGoldenFile('goldens/10_rewards.png'));
-  });
 
 }

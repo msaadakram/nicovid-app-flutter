@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/app_colors.dart';
 import '../core/app_strings.dart';
 import '../services/download_service.dart';
 import '../services/preferences_service.dart';
-import 'rewards_screen.dart';
-import 'vip_screen.dart';
+
+const _privacyUrl = 'https://nicovid-app-policy.pages.dev/privacy';
+const _feedbackEmail = 'msaadakram786@gmail.com';
+const _shareText =
+    'NicoVid - save Niconico (nicovideo.jp) videos to your phone. Free and open source.';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -108,59 +113,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               _storageBar(),
             ]),
-            _sectionLabel('PREMIUM'),
-            _card([
-              _chevronRow(
-                icon: Icons.workspace_premium_rounded,
-                iconColor: AppColors.goldPrimary,
-                iconBackground: AppColors.goldSoftBg,
-                title: AppStrings.goPremium,
-                subtitle: 'Batch downloads, no ads, more',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => VipScreen(preferences: widget.preferences),
-                  ),
-                ),
-              ),
-              _chevronRow(
-                icon: Icons.card_giftcard_rounded,
-                iconColor: AppColors.forest,
-                iconBackground: AppColors.sage,
-                title: AppStrings.rewardsTitle,
-                subtitle: 'Earn ad-free time with tasks',
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        RewardsScreen(preferences: widget.preferences),
-                  ),
-                ),
-              ),
-            ]),
             _sectionLabel('SUPPORT & ABOUT'),
             _card([
               _chevronRow(
-                icon: Icons.star_rounded,
-                iconColor: AppColors.goldPrimary,
-                iconBackground: AppColors.goldSoftBg,
-                title: AppStrings.rateAppName,
-                onTap: () => _toast('Thanks for the support!'),
-              ),
-              _chevronRow(
                 icon: Icons.share_rounded,
                 title: AppStrings.shareAppName,
-                onTap: () => _toast('Share link copied'),
+                onTap: () => _share(context),
               ),
               _chevronRow(
                 icon: Icons.privacy_tip_rounded,
                 title: AppStrings.privacyPolicy,
-                onTap: () => _toast('Privacy policy is available in the app'),
+                onTap: () => _openUrl(context, _privacyUrl),
               ),
               _chevronRow(
                 icon: Icons.feedback_rounded,
                 title: 'Feedback',
-                onTap: () => _toast('Send us your feedback'),
+                onTap: () => _openUrl(context, 'mailto:$_feedbackEmail'),
               ),
             ]),
             const SizedBox(height: 18),
@@ -168,7 +136,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 TextButton(
-                  onPressed: () => _toast(AppStrings.privacyPolicy),
+                  onPressed: () => _openUrl(context, _privacyUrl),
                   child: Text(
                     AppStrings.privacyTerms,
                     style: TextStyle(
@@ -180,7 +148,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(width: 24),
                 TextButton(
-                  onPressed: () => _toast('Email msaadakram786@gmail.com'),
+                  onPressed: () => _openUrl(context, 'mailto:$_feedbackEmail'),
                   child: Text(
                     AppStrings.helpSupport,
                     style: TextStyle(
@@ -436,6 +404,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _share(BuildContext context) async {
+    await SharePlus.instance.share(ShareParams(text: _shareText));
+  }
+
+  Future<void> _openUrl(BuildContext context, String url) async {
+    final uri = Uri.parse(url);
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text('Open $url')));
+      }
+    }
   }
 
   Future<void> _pickQuality(BuildContext context) async {

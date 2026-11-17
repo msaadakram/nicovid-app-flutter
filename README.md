@@ -19,8 +19,6 @@ No login, no account, no desktop software.
 - 🔊 **1-tap MP3 audio extraction** (FFmpeg)
 - 🖼 **Thumbnail saving** for cover art
 - 📚 **Watchlist**, download history, in-app offline player
-- 🎁 **Rewards Center** — optional tasks grant temporary ad-free time
-- 👑 **NicoVid VIP** — ad-free, batch watchlist downloads (UI; Play Billing pending)
 - 🔒 **Private by design** — no accounts, no analytics/ads SDKs, all data stays on-device
 
 ## Screens
@@ -32,9 +30,8 @@ No login, no account, no desktop software.
 | Download details — live forest progress card | `lib/screens/download_progress_screen.dart` |
 | Downloads — filter chips, search, active jobs, file actions | `lib/screens/downloads_screen.dart` |
 | Transcripts — library, search, export; dedicated reader | `lib/screens/transcripts_screen.dart`, `lib/screens/transcript_reader_screen.dart` |
-| Settings — account, defaults, storage meter, premium | `lib/screens/settings_screen.dart` |
+| Settings — account, defaults, storage meter | `lib/screens/settings_screen.dart` |
 | Watchlist — saved for later (home header bookmark) | `lib/screens/watchlist_screen.dart` |
-| VIP / Rewards — premium & tasks | `lib/screens/vip_screen.dart`, `lib/screens/rewards_screen.dart` |
 | Video unavailable — full-page error state | `lib/screens/video_unavailable_screen.dart` |
 
 **Design system:** forest `#182B27`, lime `#D2F382`, warm canvas `#F4F6F3`,
@@ -79,7 +76,7 @@ lib/
   models/                    # NicoVideoInfo, DownloadItem, Transcript
   services/                  # niconico_service, download_service, transcript_service,
                              # preferences_service
-  screens/                   # home, downloads, watchlist, settings, vip, rewards, player
+  screens/                   # home, downloads, transcripts, settings, player
   widgets/                   # platform pills, preview card, sheets, banners, shared bits
 android/                     # applicationId com.nicovid.downloader
 store/                       # Play Store listing artwork (icons)

@@ -12,10 +12,8 @@ import '../services/preferences_service.dart';
 import '../services/transcript_service.dart';
 import '../widgets/media_preview_card.dart';
 import 'download_progress_screen.dart';
-import 'rewards_screen.dart';
 import 'video_player_screen.dart';
 import 'video_unavailable_screen.dart';
-import 'vip_screen.dart';
 import 'watchlist_screen.dart';
 import 'download_options_screen.dart';
 
@@ -319,32 +317,6 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap: () {
                 Navigator.pop(context);
                 widget.onOpenTab(3);
-              },
-            ),
-            _MenuTile(
-              icon: Icons.workspace_premium_rounded,
-              label: AppStrings.goPremium,
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => VipScreen(preferences: widget.preferences),
-                  ),
-                );
-              },
-            ),
-            _MenuTile(
-              icon: Icons.card_giftcard_rounded,
-              label: AppStrings.rewardsTitle,
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => RewardsScreen(preferences: widget.preferences),
-                  ),
-                );
               },
             ),
             _MenuTile(

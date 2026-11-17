@@ -4,6 +4,19 @@ All notable changes to NicoVid are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows the Flutter/Play Store convention (`versionName+versionCode`).
 
+## [1.1.0+3] — 2026-11-17
+
+### Changed (copy & honesty pass)
+- Removed all placeholder monetization UI for the production build:
+  NicoVid VIP paywall and Rewards Center screens deleted (they showed fake
+  prices, a fake trial and an ad-free economy in an app with no ads or
+  billing). No fake purchase, trial or 'official' claims remain anywhere.
+- Copy now strictly describes the use case: Niconico link in → video/audio
+  or transcript saved to the phone, kept on-device.
+- Settings: Share app (real share), Privacy Policy (opens the policy page),
+  Feedback (mailto:), rate/updates/more-apps placeholders removed.
+- Home tutorial card copy trimmed to factual use-case language.
+
 ## [1.1.0+2] — 2026-11-16
 
 ### Changed (UI overhaul)
