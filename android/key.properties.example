@@ -6,8 +6,8 @@
 #     -keyalg RSA -keysize 2048 -validity 10000 -alias upload
 #
 # storeFile is resolved relative to the `android/` directory of the project,
-# e.g. the default location above lands at `android/upload-keystore.jks`.
-storeFile=../upload-keystore.jks
+# so `upload-keystore.jks` placed next to this file works out of the box.
+storeFile=upload-keystore.jks
 keyAlias=upload
 keyPassword=REPLACE_ME
 storePassword=REPLACE_ME
