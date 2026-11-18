@@ -614,9 +614,12 @@ class DownloadService {
     }
 
     final dio = Dio();
+    final cancelToken = CancelToken();
+    job.cancelToken = cancelToken;
     await dio.download(
       service.absoluteUrl(downloadPath),
       partFile.path,
+      cancelToken: cancelToken,
       onReceiveProgress: (received, total) {
         final speed = job.speedFor(received);
         _update(
@@ -632,6 +635,12 @@ class DownloadService {
     );
 
     if (job.cancelRequested || job.pauseRequested) {
+      final part = File(partFile.path);
+      if (await part.exists()) {
+        try {
+          await part.delete();
+        } catch (_) {}
+      }
       return;
     }
 

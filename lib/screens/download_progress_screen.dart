@@ -93,7 +93,7 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
     if (status == DownloadStatus.processing &&
         progress.totalBytes == 100 &&
         progress.speedBytesPerSecond == 0) {
-      return 'Downloading and muxing on the server…';
+      return '${progress.receivedBytes.clamp(0, 99)}% · pulling + muxing on the server';
     }
     final total = progress.totalBytes;
     final received = progress.receivedBytes;
@@ -122,6 +122,9 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
         progress!.totalBytes == 100 &&
         progress.speedBytesPerSecond == 0) {
       return 'SERVER PROCESSING · ${progress.receivedBytes.clamp(0, 99)}%';
+    }
+    if (progress?.status == DownloadStatus.processing) {
+      return 'MUXING ON SERVER';
     }
     return switch (progress?.status) {
         DownloadStatus.queued => 'QUEUED',
@@ -323,8 +326,12 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
               : Row(
                   children: [
                     Text(
-                      '${formatFileSize(progress?.receivedBytes ?? 0)} of '
-                      '${formatFileSize(total)}',
+                      progress?.status == DownloadStatus.processing &&
+                              total == 100 &&
+                              (progress?.speedBytesPerSecond ?? 0) == 0
+                          ? 'Fetching + muxing on the server'
+                          : '${formatFileSize(progress?.receivedBytes ?? 0)} of '
+                            '${formatFileSize(total)}',
                       style: const TextStyle(
                         fontSize: 12,
                         color: Color(0xFFCBD8CE),

@@ -417,18 +417,64 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
               ),
             ),
             const SizedBox(height: 6),
-            Text(
-              '${formatFileSize(received)} of ${formatFileSize(total)}',
-              style: const TextStyle(
-                fontSize: 11.5,
-                color: AppColors.textColorLight,
-                fontWeight: FontWeight.w600,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${formatFileSize(received)} of ${formatFileSize(total)}',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textColorLight,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => _cancelJob(job.id),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.redDanger,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: const Icon(Icons.close_rounded, size: 16),
+                  label: const Text(
+                    'Cancel',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _cancelJob(String jobId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cancel download?'),
+        content: const Text('The partially downloaded file will be discarded.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text(AppStrings.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.redDanger),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await widget.downloadService.cancelDownload(jobId);
+    if (mounted) setState(() {});
   }
 
   Widget _buildEmptyState(BuildContext context) {
