@@ -32,7 +32,7 @@ class VideoPlayerScreen extends StatefulWidget {
 
 class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   VideoPlayerController? _controller;
-  bool _showCoachMark = true;
+  int _selectedIndex = 0;
 
   @override
   void initState() {
@@ -46,9 +46,27 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     super.dispose();
   }
 
+  bool get _backendBacked =>
+      widget.qualities.any((q) => q.isBackendResolved);
+
+  List<NicoQuality> get _playableQualities => widget.qualities
+      .where((q) => (q.videoUrl ?? '').trim().isNotEmpty)
+      .toList();
+
+  String get _selectedQualityLabel {
+    final usable = _playableQualities;
+    if (usable.isEmpty) return '';
+    final index = _selectedIndex.clamp(0, usable.length - 1);
+    return usable[index].label;
+  }
+
   Future<void> _preparePlayer() async {
     final url = _streamUrl;
     if (url == null) return;
+    await _setController(url);
+  }
+
+  Future<void> _setController(String url) async {
     final controller = VideoPlayerController.networkUrl(Uri.parse(url));
     try {
       await controller.initialize();
@@ -60,7 +78,52 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       setState(() => _controller = controller);
     } catch (_) {
       await controller.dispose();
+      if (mounted) setState(() => _controller = null);
     }
+  }
+
+  Future<void> _switchQuality() async {
+    final usable = _playableQualities;
+    if (usable.length < 2) return;
+    final selected = await showModalBottomSheet<NicoQuality>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            const Text(
+              'Quality',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            for (final quality in usable)
+              ListTile(
+                title: Text(quality.label),
+                trailing: quality == usable[_selectedIndex.clamp(0, usable.length - 1)]
+                    ? const Icon(Icons.check_rounded, color: AppColors.forest)
+                    : null,
+                onTap: () => Navigator.pop(context, quality),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    final index = usable.indexOf(selected);
+    if (index < 0) return;
+    final url = usable[index].videoUrl;
+    if (url == null || url.trim().isEmpty) return;
+    setState(() {
+      _selectedIndex = index;
+      _controller?.dispose();
+      _controller = null;
+    });
+    await _setController(url);
   }
 
   void _onControllerChanged() {
@@ -68,11 +131,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   }
 
   String? get _streamUrl {
-    for (final quality in widget.qualities) {
-      final url = quality.videoUrl;
-      if (url != null && url.isNotEmpty) return url;
-    }
-    return null;
+    final usable = _playableQualities;
+    if (usable.isEmpty) return null;
+    final index = _selectedIndex.clamp(0, usable.length - 1);
+    return usable[index].videoUrl;
   }
 
   @override
@@ -105,18 +167,20 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             child: Column(
               children: [
                 _CircleButton(
-                  label: 'FHD+',
-                  background: const LinearGradient(
-                    colors: [Color(0xFF0284C7), Color(0xFF06B6D4)],
+                  icon: widget.preferences != null &&
+                          widget.preferences!.isInWatchlist(widget.video.id)
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_border_rounded,
+                  onTap: _toggleWatchlist,
+                ),
+                const SizedBox(height: 14),
+                if (_playableQualities.isNotEmpty)
+                  _CircleButton(
+                    label: _selectedQualityLabel,
+                    onTap: _switchQuality,
                   ),
-                  onTap: () => _toast('Best available quality selected'),
-                ),
-                const SizedBox(height: 14),
-                _CircleButton(
-                  icon: Icons.wallpaper_rounded,
-                  onTap: () => _toast('Set as wallpaper after download'),
-                ),
-                const SizedBox(height: 14),
+                if (_playableQualities.isNotEmpty)
+                  const SizedBox(height: 14),
                 _CircleButton(
                   icon: Icons.graphic_eq_rounded,
                   onTap: () => _download(initialType: DownloadType.audio),
@@ -264,7 +328,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
               ),
             ),
           ),
-          if (_showCoachMark) _buildCoachMark(),
         ],
       ),
     );
@@ -301,82 +364,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     );
   }
 
-  Widget _buildCoachMark() {
-    return Positioned.fill(
-      child: GestureDetector(
-        onTap: () => setState(() => _showCoachMark = false),
-        child: Container(
-          color: const Color(0xD9000000),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 84,
-                    height: 84,
-                    decoration: BoxDecoration(
-                      color: const Color(0x2AFFFFFF),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: const Color(0x4DFFFFFF),
-                        width: 1.5,
-                      ),
-                    ),
-                    child: const Icon(Icons.download_rounded,
-                        color: Colors.white, size: 48),
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Save in Full HD',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Tap the button below to download this video, then share it or extract the audio track.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Color(0xFFE2E8F0),
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 26),
-                  SizedBox(
-                    height: 44,
-                    child: ElevatedButton(
-                      onPressed: () => setState(() => _showCoachMark = false),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.colorPrimary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 36),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                      ),
-                      child: const Text(
-                        'Got It',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
   Future<void> _download({DownloadType initialType = DownloadType.video}) async {
     final selection = await showQualitySheet(
@@ -393,6 +380,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         video: widget.video,
         quality: selection.quality,
         type: selection.type,
+        viaBackend: _backendBacked,
       ),
     );
     if (!mounted) return;
@@ -517,6 +505,16 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     return '$minutes:$seconds';
   }
 
+  Future<void> _toggleWatchlist() async {
+    final preferences = widget.preferences;
+    if (preferences == null) return;
+    final wasSaved = preferences.isInWatchlist(widget.video.id);
+    await preferences.toggleWatchlist(widget.video);
+    if (!mounted) return;
+    _toast(wasSaved ? 'Removed from watchlist' : 'Saved to watchlist');
+    setState(() {});
+  }
+
   void _toast(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -530,26 +528,23 @@ class _CircleButton extends StatelessWidget {
     this.icon,
     this.label,
     this.onTap,
-    this.background,
   });
 
   final IconData? icon;
   final String? label;
   final VoidCallback? onTap;
-  final Gradient? background;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: 42,
       height: 42,
-      decoration: BoxDecoration(
-        color: background == null ? const Color(0x4D000000) : null,
-        gradient: background,
+      decoration: const BoxDecoration(
+        color: Color(0x4D000000),
         shape: BoxShape.circle,
-        border: background == null
-            ? Border.all(color: const Color(0x26FFFFFF))
-            : null,
+        border: Border.fromBorderSide(
+          BorderSide(color: Color(0x26FFFFFF)),
+        ),
       ),
       child: InkWell(
         customBorder: const CircleBorder(),
