@@ -8,6 +8,8 @@ import '../services/download_service.dart';
 import '../services/niconico_service.dart';
 import '../services/preferences_service.dart';
 import '../widgets/empty_state.dart';
+import 'home_screen.dart';
+import 'video_player_screen.dart';
 
 class WatchlistScreen extends StatefulWidget {
   const WatchlistScreen({
@@ -26,6 +28,22 @@ class WatchlistScreen extends StatefulWidget {
 }
 
 class _WatchlistScreenState extends State<WatchlistScreen> {
+  @override
+  void initState() {
+    super.initState();
+    widget.preferences.addListener(_onPreferencesChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.preferences.removeListener(_onPreferencesChanged);
+    super.dispose();
+  }
+
+  void _onPreferencesChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = widget.preferences.watchlist;
@@ -107,6 +125,8 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                     itemBuilder: (context, index) => _WatchlistTile(
                       video: items[index],
                       preferences: widget.preferences,
+                      downloadService: widget.downloadService,
+                      niconicoService: widget.niconicoService,
                     ),
                   ),
           ),
@@ -127,14 +147,27 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
 }
 
 class _WatchlistTile extends StatelessWidget {
-  const _WatchlistTile({required this.video, required this.preferences});
+  const _WatchlistTile({
+    required this.video,
+    required this.preferences,
+    required this.downloadService,
+    required this.niconicoService,
+  });
 
   final NicoVideoInfo video;
   final PreferencesService preferences;
+  final DownloadService downloadService;
+  final NiconicoService niconicoService;
+  bool get _canPlay => video.qualities.any(
+        (q) => (q.videoUrl ?? '').trim().isNotEmpty,
+      );
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return InkWell(
+      onTap: () => _onTap(context),
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: AppColors.white,
@@ -197,7 +230,60 @@ class _WatchlistTile extends StatelessWidget {
           ),
         ],
       ),
+      ),
     );
+  }
+
+  Future<void> _onTap(BuildContext context) async {
+    if (_canPlay) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => VideoPlayerScreen(
+            video: video,
+            qualities: video.qualities,
+            downloadService: downloadService,
+            preferences: preferences,
+          ),
+        ),
+      );
+      return;
+    }
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Open at Home to download'),
+        content: const Text(
+          'This video is saved, but it is not streamable from the watchlist. '
+          'Opening Home will load it so you can preview and download it.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text(AppStrings.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Open'),
+          ),
+        ],
+      ),
+    );
+    if (open == true && context.mounted) {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => HomeScreen(
+            preferences: preferences,
+            niconicoService: niconicoService,
+            downloadService: downloadService,
+            onOpenTab: (_) {},
+            initialUrl: video.sourceUrl,
+          ),
+        ),
+        (route) => route.isFirst,
+      );
+    }
   }
 
   static String _formatDuration(int seconds) {

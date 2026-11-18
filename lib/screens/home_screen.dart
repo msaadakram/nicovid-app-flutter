@@ -287,6 +287,17 @@ class _HomeScreenState extends State<HomeScreen> {
     _toast('Thumbnail saved to the downloads');
   }
 
+  /// Save/remove the currently previewed video in the watchlist.
+  Future<void> _toggleWatchlist() async {
+    final video = _video;
+    if (video == null) return;
+    final wasSaved = widget.preferences.isInWatchlist(video.id);
+    await widget.preferences.toggleWatchlist(video);
+    if (!mounted) return;
+    _toast(wasSaved ? 'Removed from watchlist' : 'Saved to watchlist');
+    setState(() {});
+  }
+
   Future<void> _downloadTranscript() async {
     final video = _video;
     if (video == null) return;
@@ -447,6 +458,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       onAudio: _openDownloadOptions,
                       onThumbnail: _downloadThumbnail,
                       onTranscript: _downloadTranscript,
+                      isSavedToWatchlist: widget.preferences
+                          .isInWatchlist(_video!.id),
+                      onToggleWatchlist: _toggleWatchlist,
                     ),
                   if (_error != null) _buildErrorCard(),
                   _buildRecentHeader(),
