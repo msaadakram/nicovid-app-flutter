@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -575,7 +576,8 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           _toast('Audio extraction failed: $error');
         }
       case FileAction.viewLocation:
-        _toast(item.filePath);
+        await Clipboard.setData(ClipboardData(text: item.filePath));
+        _toast('Path copied to clipboard');
       case FileAction.setRingtone:
         _toast('Set as ringtone is not available for this file');
     }

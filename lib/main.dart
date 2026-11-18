@@ -16,7 +16,7 @@ Future<void> main() async {
 
   final preferences = await PreferencesService.load();
   final niconicoService = NiconicoService();
-  final downloadService = DownloadService();
+  final downloadService = DownloadService(preferences: preferences);
   final transcriptService = TranscriptService(service: niconicoService);
   await downloadService.loadHistory();
 

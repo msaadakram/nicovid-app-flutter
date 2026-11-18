@@ -13,6 +13,8 @@ class PreferencesService extends ChangeNotifier {
 
   static const String _keyAutoDownload = 'auto_download';
   static const String _keyDefaultQuality = 'default_quality';
+  static const String _keyAudioFormat = 'audio_format';
+  static const String _keyAudioQuality = 'audio_quality';
   static const String _keyWatchlist = 'watchlist';
   static const String _keyHistory = 'parse_history';
   static const String _keyOnboarded = 'onboarded';
@@ -23,6 +25,20 @@ class PreferencesService extends ChangeNotifier {
   }
 
   bool get autoDownload => _prefs.getBool(_keyAutoDownload) ?? false;
+
+  String get audioFormat => _prefs.getString(_keyAudioFormat) ?? 'mp3';
+
+  Future<void> setAudioFormat(String value) async {
+    await _prefs.setString(_keyAudioFormat, value);
+    notifyListeners();
+  }
+
+  String get audioQuality => _prefs.getString(_keyAudioQuality) ?? '192';
+
+  Future<void> setAudioQuality(String value) async {
+    await _prefs.setString(_keyAudioQuality, value);
+    notifyListeners();
+  }
 
   Future<void> setAutoDownload(bool value) async {
     await _prefs.setBool(_keyAutoDownload, value);

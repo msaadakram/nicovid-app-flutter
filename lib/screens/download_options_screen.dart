@@ -36,8 +36,8 @@ enum _SaveMode { video, audio, transcript }
 class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
   late _SaveMode _mode;
   late String _selectedId;
-  bool _includeTranscript = true;
-  String _audioFormat = 'M4A';
+  String _audioFormat = 'mp3';
+  String _audioQuality = '192';
 
   List<NicoQuality> get _usableQualities {
     final queue = widget.qualities.where((q) => q.isAvailable).toList();
@@ -67,7 +67,8 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
         _usableQualities.isNotEmpty) {
       _selectedId = _usableQualities.first.id;
     }
-    _includeTranscript = widget.preferences.autoDownload;
+    _audioFormat = widget.preferences.audioFormat;
+    _audioQuality = widget.preferences.audioQuality;
   }
 
   static String _qualityMeta(NicoQuality q) {
@@ -282,14 +283,7 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
               color: AppColors.forest, size: 22),
           onTap: _pickQuality,
         ),
-        _SettingsRow(
-          title: 'Include transcript',
-          subtitle: 'AI-generated · Review for accuracy',
-          trailing: Switch(
-            value: _includeTranscript,
-            onChanged: (v) => setState(() => _includeTranscript = v),
-          ),
-        ),
+
       ],
     );
   }
@@ -300,11 +294,14 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
       children: [
         Row(
           children: [
-            for (final format in const ['M4A', 'MP3', 'WAV']) ...[
+            for (final format in const ['MP3', 'M4A', 'WAV']) ...[
               _FormatChip(
                 label: format,
-                selected: _audioFormat == format,
-                onTap: () => setState(() => _audioFormat = format),
+                selected: _audioFormat == format.toLowerCase(),
+                onTap: () {
+                  setState(() => _audioFormat = format.toLowerCase());
+                  widget.preferences.setAudioFormat(_audioFormat);
+                },
               ),
               const SizedBox(width: 8),
             ],
@@ -315,30 +312,76 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
           children: [
             _SettingsRow(
               title: 'Audio quality',
-              subtitle: '192 kbps · Recommended',
+              subtitle: '$_audioQuality kbps · ${_formatLabel(_audioQuality)}',
               trailing: const Icon(Icons.keyboard_arrow_down_rounded,
                   color: AppColors.forest, size: 22),
-              onTap: _toastFormatInfo,
+              onTap: _pickAudioQuality,
             ),
-            _SettingsRow(
-              title: 'Include transcript',
-              subtitle: 'English · TXT + SRT',
-              trailing: Switch(
-                value: _includeTranscript,
-                onChanged: (v) => setState(() => _includeTranscript = v),
-              ),
-            ),
+
           ],
         ),
       ],
     );
   }
 
-  void _toastFormatInfo() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Best available stream will be used.')),
-    );
+  String _formatLabel(String quality) {
+    switch (quality) {
+      case '128':
+        return '96–128 kbps · Low';
+      case '192':
+        return '192 kbps · Recommended';
+      case '256':
+        return '256 kbps · High';
+      case '320':
+        return '320 kbps · Best';
+      default:
+        return '192 kbps · Recommended';
+    }
   }
+
+  Future<void> _pickAudioQuality() async {
+    final options = const ['128', '192', '256', '320'];
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            Container(
+              width: 42,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.outline,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text('Audio bitrate',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            for (final q in options)
+              ListTile(
+                title: Text('$q kbps'),
+                trailing: q == _audioQuality
+                    ? const Icon(Icons.check_circle_rounded,
+                        color: AppColors.forest)
+                    : null,
+                onTap: () => Navigator.pop(context, q),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (selected == null) return;
+    setState(() => _audioQuality = selected);
+    await widget.preferences.setAudioQuality(selected);
+  }
+
 
   Widget _transcriptSettings() {
     return _SettingsCard(

@@ -7,6 +7,7 @@ import '../core/app_colors.dart';
 import '../models/nico_video.dart';
 import '../services/download_service.dart';
 import '../services/preferences_service.dart';
+import '../services/backend_niconico_service.dart';
 import '../services/transcript_service.dart';
 import '../widgets/quality_sheet.dart';
 
@@ -401,8 +402,35 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   }
 
   Future<void> _downloadTranscript() async {
-    final service = widget.transcriptService ?? TranscriptService();
+    final video = widget.video;
     _toast('Preparing transcript...');
+
+    // Transcripts live on the backend — Whisper/Groq transcription.
+    try {
+      final service = BackendNiconicoService();
+      final jobId = await service.startTranscription(
+        video.sourceUrl,
+        language: widget.preferences?.audioFormat == 'm4a' ? 'ja' : 'ja',
+        format: 'txt',
+      );
+      final result = await service.waitForJob(jobId);
+      final text = result.transcript?.trim() ?? '';
+      if (text.isEmpty) {
+        throw Exception('The server returned an empty transcript');
+      }
+      final item = await widget.downloadService.saveTranscriptText(
+        video,
+        text,
+        qualityLabel: 'Transcript (server)',
+      );
+      if (!mounted) return;
+      _toast('${item.title} saved');
+      return;
+    } catch (_) {
+      // Backend unavailable/failed — fall back to on-device captions.
+    }
+
+    final service = widget.transcriptService ?? TranscriptService();
     try {
       final transcript = await service.buildTranscript(widget.video);
       if (!mounted) return;
@@ -478,10 +506,13 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             ListTile(
               leading: const Icon(Icons.folder_rounded,
                   color: Color(0xFFF97316)),
-              title: const Text('View File Location'),
+              title: const Text('Copy Download Folder Path'),
               onTap: () {
+                Clipboard.setData(
+                  const ClipboardData(text: 'Internal Storage/NicoVid'),
+                );
                 Navigator.pop(context);
-                _toast('Downloads are stored in Internal Storage/NicoVid');
+                _toast('Download folder path copied');
               },
             ),
             const SizedBox(height: 8),

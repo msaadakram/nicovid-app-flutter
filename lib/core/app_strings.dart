@@ -100,7 +100,6 @@ class AppStrings {
   static const String retry = 'Retry';
   static const String extractAudio = 'Extract Audio';
   static const String setAsRingtone = 'Set Ringtone';
-  static const String setAsWallpaper = 'Set Wallpaper';
   static const String bestQuality = 'Best Quality';
   static const String downloadOptions = 'Download Options';
   static const String downloadNow = 'Download';

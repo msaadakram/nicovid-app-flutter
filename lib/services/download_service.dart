@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import '../models/download_item.dart';
 import '../models/nico_video.dart';
 import 'backend_niconico_service.dart';
+import 'preferences_service.dart';
 import '../models/transcript.dart';
 import 'transcript_service.dart';
 
@@ -54,12 +55,13 @@ class DownloadRequest {
 
 /// Downloads niconico streams to the device and keeps a persisted history.
 class DownloadService {
-  DownloadService({Dio? dio, String? baseDirectory})
+  DownloadService({Dio? dio, String? baseDirectory, this.preferences})
       : _dio = dio ?? Dio(),
         _baseDirectoryOverride = baseDirectory;
 
   final Dio _dio;
   final String? _baseDirectoryOverride;
+  final PreferencesService? preferences;
 
   final Map<String, _DownloadJob> _jobs = {};
   final List<DownloadItem> _history = [];
@@ -550,7 +552,8 @@ class DownloadService {
     final title = request.fileNameOverride ?? request.video.title;
     var fileName = buildFileName(title, request.video.id, request.quality.id);
     if (request.type != DownloadType.video) {
-      fileName = _swapExtension(fileName, '.mp3');
+      final audioFormat = (preferences?.audioFormat ?? 'mp3').toLowerCase();
+      fileName = _swapExtension(fileName, '.$audioFormat');
     }
     final outputPath = '$directory/$fileName';
     final output = File(outputPath);
@@ -588,8 +591,9 @@ class DownloadService {
     if (request.type == DownloadType.audio) {
       backendJobId = await service.startAudioDownload(
         url,
-        format: 'mp3',
-        quality: 320,
+        format: preferences?.audioFormat ?? 'mp3',
+        quality:
+            int.tryParse(preferences?.audioQuality ?? '192') ?? 192,
       );
     } else {
       backendJobId = await service.startVideoDownload(
