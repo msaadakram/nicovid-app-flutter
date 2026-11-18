@@ -88,13 +88,25 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
   String get _etaText {
     final progress = _progress;
     if (progress == null) return '';
-    final remaining = (progress.totalBytes - progress.receivedBytes);
+    final status = progress.status;
+    if (status == DownloadStatus.paused) return 'Paused';
+    if (status == DownloadStatus.processing &&
+        progress.totalBytes == 100 &&
+        progress.speedBytesPerSecond == 0) {
+      return 'Downloading and muxing on the server…';
+    }
+    final total = progress.totalBytes;
+    final received = progress.receivedBytes;
     final speed = progress.speedBytesPerSecond;
+    final remaining = total - received;
     if (speed > 0 && remaining > 0) {
       final seconds = (remaining / speed).ceil();
       return '${formatSpeed(speed)} · ~${_fmtDuration(seconds)} left';
     }
-    return '${formatFileSize(progress.receivedBytes)} of ${formatFileSize(progress.totalBytes)}';
+    if (total <= 0) {
+      return formatFileSize(received);
+    }
+    return '${formatFileSize(received)} of ${formatFileSize(total)}';
   }
 
   static String _fmtDuration(int seconds) {
@@ -104,7 +116,14 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
     return s == 0 ? '${m}m' : '${m}m ${s}s';
   }
 
-  String get _statusLabel => switch (_progress?.status) {
+  String get _statusLabel {
+    final progress = _progress;
+    if (progress?.status == DownloadStatus.processing &&
+        progress!.totalBytes == 100 &&
+        progress.speedBytesPerSecond == 0) {
+      return 'SERVER PROCESSING · ${progress.receivedBytes.clamp(0, 99)}%';
+    }
+    return switch (progress?.status) {
         DownloadStatus.queued => 'QUEUED',
         DownloadStatus.downloading => 'DOWNLOADING',
         DownloadStatus.processing => 'PROCESSING',
@@ -113,7 +132,8 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
         DownloadStatus.failed => 'FAILED',
         DownloadStatus.canceled => 'CANCELED',
         null => 'DOWNLOADING',
-      };
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -454,7 +474,7 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            AppStrings.transcriptQueued,
+            'Transcript',
             style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w800,
@@ -464,7 +484,7 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
           ),
           SizedBox(height: 3),
           Text(
-            AppStrings.transcriptQueuedSub,
+            'Save the video first, then generate a transcript from the download sheet or the Transcripts page.',
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,

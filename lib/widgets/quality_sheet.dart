@@ -12,6 +12,7 @@ Future<DownloadSelection?> showQualitySheet(
   required String defaultQualityId,
   DownloadType initialType = DownloadType.video,
   PreferencesService? preferences,
+  int? durationSeconds,
 }) {
   return showModalBottomSheet<DownloadSelection>(
     context: context,
@@ -24,6 +25,7 @@ Future<DownloadSelection?> showQualitySheet(
       defaultQualityId: defaultQualityId,
       initialType: initialType,
       preferences: preferences,
+      durationSeconds: durationSeconds,
     ),
   );
 }
@@ -34,12 +36,14 @@ class _QualitySheet extends StatefulWidget {
     required this.defaultQualityId,
     required this.initialType,
     this.preferences,
+    this.durationSeconds,
   });
 
   final List<NicoQuality> qualities;
   final String defaultQualityId;
   final DownloadType initialType;
   final PreferencesService? preferences;
+  final int? durationSeconds;
 
   @override
   State<_QualitySheet> createState() => _QualitySheetState();
@@ -123,6 +127,7 @@ class _QualitySheetState extends State<_QualitySheet> {
                   return _QualityCard(
                     quality: quality,
                     selected: quality.id == _selectedId,
+                    durationSeconds: widget.durationSeconds,
                     onTap: () => setState(() => _selectedId = quality.id),
                   );
                 },
@@ -306,22 +311,49 @@ class _TypeOption extends StatelessWidget {
   }
 }
 
+
+/// Public helper — estimated payload size for a quality at a given duration.
+String estimateQualitySize(NicoQuality quality, int? durationSeconds) =>
+    _QualityCard.estimateSize(quality, durationSeconds);
+
 class _QualityCard extends StatelessWidget {
   const _QualityCard({
     required this.quality,
     required this.selected,
     required this.onTap,
+    this.durationSeconds,
   });
 
   final NicoQuality quality;
   final bool selected;
   final VoidCallback onTap;
+  final int? durationSeconds;
 
   bool get _usable =>
       quality.isAvailable &&
       ((quality.videoUrl?.isNotEmpty ?? false) ||
           (quality.audioUrl?.isNotEmpty ?? false) ||
           quality.isBackendResolved);
+
+  static String estimateSize(NicoQuality quality, int? durationSeconds) {
+    try {
+      if (durationSeconds == null || durationSeconds <= 0) {
+        return '—';
+      }
+      final bytesPerSecond =
+          ((quality.videoBitrate ?? 0) + (quality.audioBitrate ?? 0)) / 8;
+      final totalBytes = (bytesPerSecond * durationSeconds).round();
+      if (totalBytes >= 1024 * 1024 * 1024) {
+        return '~${(totalBytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
+      }
+      if (totalBytes >= 1024 * 1024) {
+        return '~${(totalBytes / (1024 * 1024)).toStringAsFixed(0)} MB';
+      }
+      return '~${(totalBytes / 1024).toStringAsFixed(0)} KB';
+    } catch (_) {
+      return '—';
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -391,6 +423,15 @@ class _QualityCard extends StatelessWidget {
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: Colors.white70,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        estimateSize(quality, durationSeconds),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xCCFFFFFF),
                         ),
                       ),
                     ],

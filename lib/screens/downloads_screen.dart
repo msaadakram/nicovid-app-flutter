@@ -37,8 +37,14 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   @override
   void initState() {
     super.initState();
+    int last = -1;
     _timer = Timer.periodic(const Duration(seconds: 2), (_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      final active = widget.downloadService.activeDownloads.length +
+          widget.downloadService.history.length;
+      if (active == last) return;
+      last = active;
+      setState(() {});
     });
   }
 

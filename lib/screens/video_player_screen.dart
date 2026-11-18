@@ -373,6 +373,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
           widget.preferences?.defaultQualityId ?? 'best',
       initialType: initialType,
       preferences: widget.preferences,
+      durationSeconds: widget.video.durationSeconds,
     );
     if (selection == null || !mounted) return;
     await widget.downloadService.startDownload(

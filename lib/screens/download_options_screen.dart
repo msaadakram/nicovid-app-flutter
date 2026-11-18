@@ -5,6 +5,7 @@ import '../core/app_strings.dart';
 import '../models/nico_video.dart';
 import '../services/download_service.dart';
 import '../services/preferences_service.dart';
+import '../widgets/quality_sheet.dart' show estimateQualitySize;
 
 /// Full-screen "Download options" flow (mockup sheet): one screen with the
 /// three modes — Video / Audio / Transcript — sharing one layout.
@@ -276,7 +277,7 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
       children: [
         _SettingsRow(
           title: 'Video quality',
-          subtitle: 'MP4 · ${_qualityMeta(q)}',
+          subtitle: 'MP4 · ${_qualityMeta(q)} · ${estimateQualitySize(q, widget.video.durationSeconds)}',
           trailing: const Icon(Icons.keyboard_arrow_down_rounded,
               color: AppColors.forest, size: 22),
           onTap: _pickQuality,
@@ -397,11 +398,23 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
 
   Widget _ctaButton() {
     final isTranscript = _mode == _SaveMode.transcript;
+    final duration = widget.video.durationSeconds;
+    final size = _mode == _SaveMode.audio
+        ? estimateQualitySize(
+            const NicoQuality(
+              id: 'audio',
+              label: 'Audio',
+              videoBitrate: 0,
+              audioBitrate: 192000,
+            ),
+            duration,
+          )
+        : estimateQualitySize(_quality, duration);
     final label = isTranscript
         ? 'Generate transcript'
         : _mode == _SaveMode.audio
-            ? 'Download audio · 12 MB'
-            : 'Download · 84 MB';
+            ? 'Download audio · $size'
+            : 'Download · $size';
     return InkWell(
       onTap: _onCta,
       borderRadius: BorderRadius.circular(999),

@@ -614,24 +614,14 @@ class DownloadService {
       service.absoluteUrl(downloadPath),
       partFile.path,
       onReceiveProgress: (received, total) {
-        if (total <= 0) {
-          _update(
-            job,
-            job.progress.copyWith(
-              status: DownloadStatus.downloading,
-              receivedBytes: received,
-              totalBytes: received > 0 ? received : 1,
-              speedBytesPerSecond: 0,
-            ),
-          );
-          return;
-        }
+        final speed = job.speedFor(received);
         _update(
           job,
           job.progress.copyWith(
             status: DownloadStatus.downloading,
             receivedBytes: received,
-            totalBytes: total,
+            totalBytes: total > 0 ? total : (received > 0 ? received : 1),
+            speedBytesPerSecond: speed,
           ),
         );
       },
@@ -853,7 +843,6 @@ class DownloadService {
       mode: existing > 0 ? FileMode.append : FileMode.write,
     );
     var received = existing;
-    final startedAt = DateTime.now();
     var lastEmit = DateTime.now();
 
     try {
@@ -863,8 +852,7 @@ class DownloadService {
         final now = DateTime.now();
         if (now.difference(lastEmit).inMilliseconds >= 200 ||
             received == total) {
-          final seconds = now.difference(startedAt).inMilliseconds / 1000;
-          final speed = seconds > 0 ? received / seconds : 0.0;
+          final speed = job.speedFor(received);
           _update(
             job,
             job.progress.copyWith(
@@ -1055,6 +1043,32 @@ class _DownloadJob {
   String? outputPath;
   bool cancelRequested = false;
   bool pauseRequested = false;
+
+  /// Sliding window of (timestamp, bytesReceived) samples used to estimate
+  /// the *current* download speed instead of an since-start average.
+  final List<_SpeedSample> _samples = <_SpeedSample>[];
+
+  /// Records a byte sample and returns bytes/sec over the recent window.
+  double speedFor(int bytesNow) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _samples.add(_SpeedSample(now, bytesNow));
+    // keep ~3 seconds of history
+    while (_samples.length > 2 &&
+        now - _samples.first.timeMillis > 3000) {
+      _samples.removeAt(0);
+    }
+    final first = _samples.first;
+    final last = _samples.last;
+    final seconds = (last.timeMillis - first.timeMillis) / 1000;
+    final bytes = last.bytesReceived - first.bytesReceived;
+    return seconds <= 0 ? 0 : bytes / seconds;
+  }
+}
+
+class _SpeedSample {
+  const _SpeedSample(this.timeMillis, this.bytesReceived);
+  final int timeMillis;
+  final int bytesReceived;
 }
 
 /// Builds a safe file name for a downloaded video.
