@@ -340,9 +340,23 @@ class _QualityCard extends StatelessWidget {
       if (durationSeconds == null || durationSeconds <= 0) {
         return '—';
       }
-      final bytesPerSecond =
-          ((quality.videoBitrate ?? 0) + (quality.audioBitrate ?? 0)) / 8;
-      final totalBytes = (bytesPerSecond * durationSeconds).round();
+      // Use bitrate when present; otherwise estimate from resolution.
+      var totalBps = (quality.videoBitrate ?? 0).toDouble();
+      if (totalBps <= 0) {
+        final h = quality.height ?? 0;
+        totalBps = switch (h) {
+          144 => 0.3 * 1000 * 1000,
+          240 => 0.6 * 1000 * 1000,
+          360 => 1.2 * 1000 * 1000,
+          480 => 2.5 * 1000 * 1000,
+          720 => 5.0 * 1000 * 1000,
+          1080 => 8.0 * 1000 * 1000,
+          1440 => 16.0 * 1000 * 1000,
+          _ => 35.0 * 1000 * 1000,
+        };
+      }
+      totalBps += (quality.audioBitrate ?? 128000).toDouble();
+      final totalBytes = ((totalBps / 8) * durationSeconds).round();
       if (totalBytes >= 1024 * 1024 * 1024) {
         return '~${(totalBytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
       }

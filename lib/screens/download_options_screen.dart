@@ -444,11 +444,11 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
     final duration = widget.video.durationSeconds;
     final size = _mode == _SaveMode.audio
         ? estimateQualitySize(
-            const NicoQuality(
+            NicoQuality(
               id: 'audio',
               label: 'Audio',
               videoBitrate: 0,
-              audioBitrate: 192000,
+              audioBitrate: int.tryParse(_audioQuality) ?? 192000,
             ),
             duration,
           )
