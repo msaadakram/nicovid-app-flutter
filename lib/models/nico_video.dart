@@ -105,6 +105,7 @@ class NicoQuality {
     this.isAvailable = true,
     this.videoUrl,
     this.audioUrl,
+    this.isBackendResolved = false,
   });
 
   final String id;
@@ -116,6 +117,10 @@ class NicoQuality {
   final bool isAvailable;
   final String? videoUrl;
   final String? audioUrl;
+
+  /// True when the rendition is served by the backend job queue instead of
+  /// the device streaming Niconico directly (no direct stream URLs exist).
+  final bool isBackendResolved;
 
   /// Badge shown on the preview card, e.g. `FHD`, `HD`, `SD`.
   String get badge {
@@ -136,6 +141,7 @@ class NicoQuality {
         'isAvailable': isAvailable,
         'videoUrl': videoUrl,
         'audioUrl': audioUrl,
+        'isBackendResolved': isBackendResolved,
       };
 
   factory NicoQuality.fromJson(Map<String, dynamic> json) => NicoQuality(
@@ -148,5 +154,6 @@ class NicoQuality {
         isAvailable: json['isAvailable'] as bool? ?? true,
         videoUrl: json['videoUrl'] as String?,
         audioUrl: json['audioUrl'] as String?,
+        isBackendResolved: json['isBackendResolved'] as bool? ?? false,
       );
 }

@@ -12,6 +12,12 @@ No login, no account, no desktop software.
 
 ## Features
 
+- 🔁 **Automatic fallback to a backend** ([api.downforge.me](https://api.downforge.me),
+  yt-dlp + ffmpeg hosted on Heroku) when a video can't be resolved from the
+  device — e.g. regional blocks — so downloads and transcripts still work
+- 📝 **Server-side transcripts** (Whisper via Groq) permanently served by the
+  backend; on-device timed-text parsing kept as a fallback
+
 - 🎬 **Every quality level** the upload offers — FHD 1080p down to mobile-friendly SD
 - ⚡ **Fast downloads** with a foreground service, pause-friendly progress UI
 - 🔗 **Deep links** — `nicovideo.jp/watch/…` URLs open directly in NicoVid
@@ -74,8 +80,8 @@ lib/
   main.dart / app.dart       # entry, routing, deep links
   core/                      # theme, design tokens (colors, typography), strings
   models/                    # NicoVideoInfo, DownloadItem, Transcript
-  services/                  # niconico_service, download_service, transcript_service,
-                             # preferences_service
+  services/                  # niconico_service, backend_niconico_service (fallback),
+                             # download_service, transcript_service, preferences_service
   screens/                   # home, downloads, transcripts, settings, player
   widgets/                   # platform pills, preview card, sheets, banners, shared bits
 android/                     # applicationId com.nicovid.downloader

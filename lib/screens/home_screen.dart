@@ -9,6 +9,7 @@ import '../models/download_item.dart';
 import '../services/download_service.dart';
 import '../services/niconico_service.dart';
 import '../services/preferences_service.dart';
+import '../services/backend_niconico_service.dart';
 import '../services/transcript_service.dart';
 import '../widgets/media_preview_card.dart';
 import 'download_progress_screen.dart';
@@ -46,6 +47,7 @@ class _HomeScreenState extends State<HomeScreen> {
   NicoVideoInfo? _video;
   List<NicoQuality> _qualities = const [];
   bool _parsing = false;
+  bool _backendBacked = false;
   String? _error;
   bool _showClear = false;
 
@@ -107,37 +109,31 @@ class _HomeScreenState extends State<HomeScreen> {
       _error = null;
       _video = null;
       _qualities = const [];
+      _backendBacked = false;
     });
 
     try {
-      final video = await widget.niconicoService.fetchVideo(input);
-      var qualities = video.qualities;
-      try {
-        qualities = await widget.niconicoService.resolveStreams(
-          video.id,
-          qualities: qualities,
-        );
-      } catch (_) {
-        qualities = video.qualities;
-      }
+      final resolved = await _resolveVideo(input);
       if (!mounted) return;
-      final hasStream = qualities.any(
+      final hasStream = resolved.qualities.any(
         (q) =>
             (q.videoUrl?.isNotEmpty ?? false) ||
-            (q.audioUrl?.isNotEmpty ?? false),
+            (q.audioUrl?.isNotEmpty ?? false) ||
+            q.isBackendResolved,
       );
       final hint = widget.niconicoService.lastResolveError;
       setState(() {
-        _video = video;
-        _qualities = qualities;
+        _video = resolved.video;
+        _qualities = resolved.qualities;
         _parsing = false;
+        _backendBacked = resolved.backendBacked;
         _error = (!hasStream && hint != null && hint.isNotEmpty) ? hint : null;
       });
       widget.preferences.addParseHistory(input);
       if (widget.preferences.autoDownload) {
-        _startDownload(video, qualities);
+        await _startDownload(resolved.video, resolved.qualities);
       }
-    } on NicoException catch (error) {
+    } on BackendException catch (error) {
       if (!mounted) return;
       setState(() {
         _parsing = false;
@@ -162,12 +158,45 @@ class _HomeScreenState extends State<HomeScreen> {
         context,
         MaterialPageRoute<void>(
           builder: (_) => VideoUnavailableScreen(
-            message: 'Something went wrong while fetching this video.',
+            message: "We couldn't load this video right now. "
+                'Check the link and your connection, then try again.',
             onTryAgain: _parseAndPreview,
           ),
         ),
       );
     }
+  }
+
+  /// Direct Niconico resolution first; falls back to the backend job queue
+  /// (api.downforge.me) when streams can't be resolved from the device.
+  Future<_ResolvedVideo> _resolveVideo(String input) async {
+    try {
+      final video = await widget.niconicoService.fetchVideo(input);
+      var qualities = video.qualities;
+      try {
+        qualities = await widget.niconicoService.resolveStreams(
+          video.id,
+          qualities: qualities,
+        );
+      } catch (_) {
+        qualities = video.qualities;
+      }
+      final hasStream = qualities.any(
+        (q) =>
+            (q.videoUrl?.isNotEmpty ?? false) ||
+            (q.audioUrl?.isNotEmpty ?? false),
+      );
+      if (hasStream) {
+        return _ResolvedVideo(video, qualities, backendBacked: false);
+      }
+    } catch (_) {
+      // direct path failed entirely — try the backend next
+    }
+
+    final service = BackendNiconicoService();
+    final info = await service.fetchInfo(input);
+    final video = info.toNicoVideoInfo();
+    return _ResolvedVideo(video, video.qualities, backendBacked: true);
   }
 
   Future<void> _openDownloadOptions() async {
@@ -196,7 +225,8 @@ class _HomeScreenState extends State<HomeScreen> {
   ) async {
     final quality = selection.quality;
     final hasStream = (quality.videoUrl?.isNotEmpty ?? false) ||
-        (quality.audioUrl?.isNotEmpty ?? false);
+        (quality.audioUrl?.isNotEmpty ?? false) ||
+        quality.isBackendResolved;
     if (!hasStream) {
       _toast(widget.niconicoService.lastResolveError ??
           'No stream URL was returned — try again on another network.');
@@ -206,6 +236,7 @@ class _HomeScreenState extends State<HomeScreen> {
       video: video,
       quality: selection.quality,
       type: selection.type,
+      viaBackend: _backendBacked,
     );
     final jobId = await widget.downloadService.startDownload(request);
     if (!mounted) return;
@@ -259,18 +290,56 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _downloadTranscript() async {
     final video = _video;
     if (video == null) return;
-    final service = widget.transcriptService ?? TranscriptService();
+    final sourceUrl = video.sourceUrl;
     _toast('Preparing transcript...');
+
+    // Transcripts live on the backend (api.downforge.me) — Whisper transcription.
+    final item = await _buildTranscriptViaBackend(sourceUrl);
+    if (item != null) {
+      if (!mounted) return;
+      _toast('${item.title} saved');
+      setState(() {});
+      return;
+    }
+
+    // Server unavailable/failed — fall back to on-device timed-text parsing
+    final service = widget.transcriptService ?? TranscriptService();
     try {
       final transcript = await service.buildTranscript(video);
       if (!mounted) return;
-      final item = await widget.downloadService.saveTranscript(video, transcript);
+      final saved =
+          await widget.downloadService.saveTranscript(video, transcript);
       if (!mounted) return;
-      _toast('${item.title} saved');
+      _toast('${saved.title} saved');
       setState(() {});
     } catch (error) {
       if (!mounted) return;
       _toast('Could not create the transcript: $error');
+    }
+  }
+
+  /// Ask the backend to transcribe the video. Returns null when the server is
+  /// unavailable or can't transcribe it, so the caller can fall back.
+  Future<DownloadItem?> _buildTranscriptViaBackend(String sourceUrl) async {
+    final video = _video;
+    if (video == null) return null;
+    final service = BackendNiconicoService();
+    try {
+      final jobId = await service.startTranscription(
+        sourceUrl,
+        language: 'ja',
+        format: 'txt',
+      );
+      final result = await service.waitForJob(jobId);
+      final text = result.transcript?.trim() ?? '';
+      if (text.isEmpty) return null;
+      return await widget.downloadService.saveTranscriptText(
+        video,
+        text,
+        qualityLabel: 'Transcript (server)',
+      );
+    } catch (_) {
+      return null;
     }
   }
 
@@ -283,7 +352,10 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     }
     for (final quality in qualities) {
-      if (quality.isAvailable && quality.videoUrl != null) return quality;
+      if (quality.isAvailable &&
+          (quality.videoUrl != null || quality.isBackendResolved)) {
+        return quality;
+      }
     }
     for (final quality in qualities) {
       if (quality.isAvailable) return quality;
@@ -933,4 +1005,16 @@ class _LoadingOverlay extends StatelessWidget {
       ),
     );
   }
+}
+/// Result of the direct→backend fallback resolution.
+class _ResolvedVideo {
+  const _ResolvedVideo(
+    this.video,
+    this.qualities, {
+    required this.backendBacked,
+  });
+
+  final NicoVideoInfo video;
+  final List<NicoQuality> qualities;
+  final bool backendBacked;
 }

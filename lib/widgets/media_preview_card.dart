@@ -24,6 +24,10 @@ class MediaPreviewCard extends StatelessWidget {
   final VoidCallback? onThumbnail;
   final VoidCallback? onTranscript;
 
+  bool get _canPlay => qualities.any(
+        (q) => (q.videoUrl ?? '').trim().isNotEmpty,
+      );
+
   @override
   Widget build(BuildContext context) {
     final quality = video.bestQuality;
@@ -102,7 +106,8 @@ class MediaPreviewCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Positioned(
+              if (_canPlay)
+                Positioned(
                 right: 10,
                 bottom: 10,
                 child: InkWell(

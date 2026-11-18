@@ -320,7 +320,8 @@ class _QualityCard extends StatelessWidget {
   bool get _usable =>
       quality.isAvailable &&
       ((quality.videoUrl?.isNotEmpty ?? false) ||
-          (quality.audioUrl?.isNotEmpty ?? false));
+          (quality.audioUrl?.isNotEmpty ?? false) ||
+          quality.isBackendResolved);
 
   @override
   Widget build(BuildContext context) {

@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../models/download_item.dart';
 import '../models/nico_video.dart';
+import 'backend_niconico_service.dart';
 import '../models/transcript.dart';
 import 'transcript_service.dart';
 
@@ -38,12 +39,17 @@ class DownloadRequest {
     required this.quality,
     this.type = DownloadType.video,
     this.fileNameOverride,
+    this.viaBackend = false,
   });
 
   final NicoVideoInfo video;
   final NicoQuality quality;
   final DownloadType type;
   final String? fileNameOverride;
+
+  /// When true, the job is executed by the backend (api.downforge.me) and the
+  /// resulting file is streamed to this device from the server.
+  final bool viaBackend;
 }
 
 /// Downloads niconico streams to the device and keeps a persisted history.
@@ -156,6 +162,39 @@ class DownloadService {
       sourceUrl: video.sourceUrl,
       videoId: video.id,
       qualityLabel: transcript.title,
+    );
+    _history.insert(0, item);
+    await _persistHistory();
+    return item;
+  }
+
+  /// Save a plain-text transcript received from the backend (api.downforge.me).
+  Future<DownloadItem> saveTranscriptText(
+    NicoVideoInfo video,
+    String text, {
+    String qualityLabel = 'Transcript',
+    String extension = 'txt',
+  }) async {
+    final directory = '${await _baseDirectory()}/transcripts';
+    if (!await Directory(directory).exists()) {
+      await Directory(directory).create(recursive: true);
+    }
+    final base = buildFileName(video.title, video.id, 'transcript')
+        .replaceAll(RegExp(r'\.mp4$'), '');
+    final outputPath = '$directory/$base.${extension.toLowerCase()}';
+    await File(outputPath).writeAsString(text, flush: true);
+    final file = File(outputPath);
+    final item = DownloadItem(
+      id: 'subtitle_${DateTime.now().microsecondsSinceEpoch}',
+      title: '${_baseNameOf(outputPath)} (${extension.toUpperCase()})',
+      filePath: outputPath,
+      type: MediaType.subtitle,
+      sizeBytes: await file.length(),
+      createdAt: DateTime.now(),
+      durationSeconds: video.durationSeconds,
+      sourceUrl: video.sourceUrl,
+      videoId: video.id,
+      qualityLabel: qualityLabel,
     );
     _history.insert(0, item);
     await _persistHistory();
@@ -353,6 +392,11 @@ class DownloadService {
   Future<void> _run(_DownloadJob job) async {
     final request = job.request;
     try {
+      if (request.viaBackend) {
+        await _runViaBackend(job);
+        return;
+      }
+
       final runner = job.runner;
       if (runner != null) {
         await runner(job);
@@ -488,6 +532,152 @@ class DownloadService {
       if (job.cancelRequested || job.pauseRequested) return;
       _fail(job, error.toString().replaceFirst('Exception: ', ''));
     }
+  }
+
+
+  /// Downloads via the backend job queue (api.downforge.me) and streams the
+  /// finished file back to this device. The server downloads, muxes and
+  /// serves the file with HTTP Range support; files auto-expire on the
+  /// server (default ~60 minutes).
+  Future<void> _runViaBackend(_DownloadJob job) async {
+    final request = job.request;
+    final service = BackendNiconicoService();
+
+    final directory = await _baseDirectory();
+    if (!await Directory(directory).exists()) {
+      await Directory(directory).create(recursive: true);
+    }
+    final title = request.fileNameOverride ?? request.video.title;
+    var fileName = buildFileName(title, request.video.id, request.quality.id);
+    if (request.type != DownloadType.video) {
+      fileName = _swapExtension(fileName, '.mp3');
+    }
+    final outputPath = '$directory/$fileName';
+    final output = File(outputPath);
+    final partFile = File('$outputPath.part');
+    job.outputPath = outputPath;
+    job.partFile = partFile;
+
+    final url = request.video.sourceUrl;
+    if (url.trim().isEmpty) {
+      throw Exception('No source URL for the backend job');
+    }
+
+    void onBackendProgress(BackendJob status) {
+      final fraction = (status.progress / 100).clamp(0.0, 1.0);
+      _update(
+        job,
+        job.progress.copyWith(
+          status: DownloadStatus.downloading,
+          receivedBytes: (fraction * 100).round(),
+          totalBytes: 100,
+        ),
+      );
+    }
+
+    _update(
+      job,
+      job.progress.copyWith(
+        status: DownloadStatus.processing,
+        receivedBytes: 0,
+        totalBytes: 0,
+      ),
+    );
+
+    String backendJobId;
+    if (request.type == DownloadType.audio) {
+      backendJobId = await service.startAudioDownload(
+        url,
+        format: 'mp3',
+        quality: 320,
+      );
+    } else {
+      backendJobId = await service.startVideoDownload(
+        url,
+        quality: request.quality.id,
+      );
+    }
+
+    final result = await service.waitForJob(
+      backendJobId,
+      onProgress: onBackendProgress,
+      isCanceled: () => job.cancelRequested || job.pauseRequested,
+    );
+
+    final downloadPath = result.downloadUrl;
+    if (downloadPath == null || downloadPath.isEmpty) {
+      throw Exception('The server did not return a download link');
+    }
+
+    final dio = Dio();
+    await dio.download(
+      service.absoluteUrl(downloadPath),
+      partFile.path,
+      onReceiveProgress: (received, total) {
+        if (total <= 0) {
+          _update(
+            job,
+            job.progress.copyWith(
+              status: DownloadStatus.downloading,
+              receivedBytes: received,
+              totalBytes: received > 0 ? received : 1,
+              speedBytesPerSecond: 0,
+            ),
+          );
+          return;
+        }
+        _update(
+          job,
+          job.progress.copyWith(
+            status: DownloadStatus.downloading,
+            receivedBytes: received,
+            totalBytes: total,
+          ),
+        );
+      },
+    );
+
+    if (job.cancelRequested || job.pauseRequested) {
+      return;
+    }
+
+    if (await partFile.exists()) {
+      await partFile.rename(output.path);
+    }
+    if (!await output.exists() || await output.length() == 0) {
+      throw Exception('The downloaded file is empty');
+    }
+    final size = await output.length();
+
+    final item = DownloadItem(
+      id: request.type == DownloadType.audio
+          ? 'audio_${DateTime.now().microsecondsSinceEpoch}'
+          : 'item_${DateTime.now().microsecondsSinceEpoch}',
+      title: request.type == DownloadType.audio
+          ? '${_baseNameOf(outputPath)} (MP3)'
+          : _baseNameOf(outputPath),
+      filePath: outputPath,
+      type: request.type == DownloadType.audio
+          ? MediaType.audio
+          : MediaType.video,
+      sizeBytes: size,
+      createdAt: DateTime.now(),
+      durationSeconds: request.video.durationSeconds,
+      sourceUrl: request.video.sourceUrl,
+      videoId: request.video.id,
+      qualityLabel:
+          request.type == DownloadType.audio ? 'MP3' : request.quality.label,
+    );
+    _history.insert(0, item);
+    await _persistHistory();
+    _update(
+      job,
+      job.progress.copyWith(
+        status: DownloadStatus.completed,
+        receivedBytes: size,
+        totalBytes: size,
+      ),
+    );
   }
 
   Future<void> _runThumbnail(_DownloadJob job) async {
