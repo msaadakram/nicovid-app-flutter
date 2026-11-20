@@ -553,7 +553,12 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       final saved = await widget.downloadService.transcribeVideo(
         NicoVideoInfo(
           id: videoId,
-          title: item.title,
+          // History titles carry a suffix like " (MP3)" — keep the real title.
+          title: item.title
+              .replaceAll(
+                RegExp(r'\s*\((MP3|MP4|M4A|WAV|Thumbnail|Transcript)\)\s*$'),
+                '')
+              .trim(),
           description: '',
           thumbnailUrl: item.thumbnailPath ?? '',
           durationSeconds: item.durationSeconds ?? 0,
