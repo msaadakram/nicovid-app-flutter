@@ -601,6 +601,7 @@ class DownloadService extends ChangeNotifier {
           receivedBytes: 0,
           totalBytes: 0,
           speedBytesPerSecond: 0,
+          serverProcessing: true,
           serverProgress: status.progress.clamp(0, 100).toDouble(),
           serverReceivedBytes: status.downloadedBytes,
           serverTotalBytes: status.totalBytes,
@@ -614,6 +615,10 @@ class DownloadService extends ChangeNotifier {
         status: DownloadStatus.processing,
         receivedBytes: 0,
         totalBytes: 0,
+        serverProcessing: true,
+        serverProgress: 0,
+        serverReceivedBytes: 0,
+        serverTotalBytes: 0,
       ),
     );
 
@@ -651,6 +656,7 @@ class DownloadService extends ChangeNotifier {
         receivedBytes: 0,
         totalBytes: expectedSize,
         speedBytesPerSecond: 0,
+        serverProcessing: false,
       ),
     );
 
@@ -798,7 +804,12 @@ class DownloadService extends ChangeNotifier {
   ) async {
     _update(
       job,
-      job.progress.copyWith(status: DownloadStatus.processing),
+      job.progress.copyWith(
+        status: DownloadStatus.processing,
+        serverProcessing: false,
+        serverReceivedBytes: 0,
+        serverTotalBytes: 0,
+      ),
     );
 
     final header = 'Referer: https://www.nicovideo.jp/\r\n'
@@ -827,8 +838,11 @@ class DownloadService extends ChangeNotifier {
             job,
             job.progress.copyWith(
               status: DownloadStatus.processing,
-              receivedBytes: size,
-              totalBytes: size > 0 ? size : 0,
+              receivedBytes: 0,
+              totalBytes: 0,
+              serverProcessing: false,
+              serverReceivedBytes: size,
+              serverTotalBytes: 0,
               speedBytesPerSecond: statistics.getSpeed() * 1000,
             ),
           );
@@ -939,10 +953,14 @@ class DownloadService extends ChangeNotifier {
   ) async {
     _update(
       job,
-      job.progress.copyWith(status: DownloadStatus.processing),
+      job.progress.copyWith(
+        status: DownloadStatus.processing,
+        serverProcessing: false,
+        serverReceivedBytes: 0,
+        serverTotalBytes: 0,
+      ),
     );
     final audioUrl = job.request.quality.audioUrl;
-    final durationMs = job.request.video.durationSeconds * 1000;
     final header = 'Referer: https://www.nicovideo.jp/\r\n'
         'User-Agent: Mozilla/5.0\r\n';
 
@@ -979,8 +997,11 @@ class DownloadService extends ChangeNotifier {
           job,
           job.progress.copyWith(
             status: DownloadStatus.processing,
-            receivedBytes: size,
-            totalBytes: size > 0 ? size : (durationMs * 1000).round(),
+            receivedBytes: 0,
+            totalBytes: 0,
+            serverProcessing: false,
+            serverReceivedBytes: size,
+            serverTotalBytes: 0,
             speedBytesPerSecond: statistics.getSpeed() * 1000,
           ),
         );

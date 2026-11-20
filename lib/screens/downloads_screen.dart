@@ -10,6 +10,7 @@ import '../core/app_colors.dart';
 import '../core/app_strings.dart';
 import '../core/app_theme.dart';
 import '../models/download_item.dart';
+import '../models/nico_video.dart';
 import '../services/download_service.dart';
 import '../services/preferences_service.dart';
 import '../widgets/download_item_card.dart';
@@ -382,7 +383,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     final total = job.knownTotalBytes;
     final remaining = job.remainingBytes;
     final speed = job.speedBytesPerSecond;
-    final server = job.isServerProcessing;
+    final server = job.serverProcessing;
     final percent = job.percent;
 
     String eta;
@@ -535,6 +536,48 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _transcribeFromDownloads(DownloadItem item) async {
+    final videoId = item.videoId ?? '';
+    if (videoId.isEmpty || (item.sourceUrl ?? '').trim().isEmpty) {
+      _toast('This file has no source link to transcribe');
+      return;
+    }
+    if (widget.downloadService.hasTranscript(videoId)) {
+      _toast('A transcript for this video is already in Transcripts');
+      return;
+    }
+    _toast('Transcribing…');
+    try {
+      final saved = await widget.downloadService.transcribeVideo(
+        NicoVideoInfo(
+          id: videoId,
+          title: item.title,
+          description: '',
+          thumbnailUrl: item.thumbnailPath ?? '',
+          durationSeconds: item.durationSeconds ?? 0,
+          channelName: '',
+          channelId: '',
+          registeredAt: null,
+          viewCount: 0,
+          commentCount: 0,
+          likeCount: 0,
+          tags: const [],
+          qualities: const [],
+          sourceUrl: item.sourceUrl!,
+        ),
+      );
+      if (!mounted) return;
+      _toast('${saved.title} saved');
+    } catch (error) {
+      if (!mounted) return;
+      _toast(
+        error.toString().replaceFirst('Exception: ', '').trim().isEmpty
+            ? 'Could not generate the transcript'
+            : error.toString().replaceFirst('Exception: ', '').trim(),
+      );
+    }
   }
 
   Future<void> _cancelJob(String jobId) async {
@@ -705,6 +748,9 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         } catch (error) {
           _toast('Audio extraction failed: $error');
         }
+      case FileAction.transcribe:
+        await _transcribeFromDownloads(item);
+        break;
       case FileAction.viewLocation:
         await Clipboard.setData(ClipboardData(text: item.filePath));
         _toast('Path copied to clipboard');

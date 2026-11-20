@@ -91,9 +91,14 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
         return 'Getting ready…';
       case DownloadStatus.processing:
         final pct = progress.serverProgress.clamp(0, 99).round();
+        if (progress.serverProcessing) {
+          return pct > 0
+              ? 'Server is downloading and muxing · $pct%'
+              : 'Preparing on the server…';
+        }
         return pct > 0
-            ? 'Server is downloading and muxing · $pct%'
-            : 'Preparing on the server…';
+            ? 'Processing on this device · $pct%'
+            : 'Processing with FFmpeg…';
       case DownloadStatus.paused:
         return 'Paused';
       case DownloadStatus.completed:
@@ -129,9 +134,10 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
   String get _statusLabel {
     final progress = _progress;
     if (progress == null) return 'PREPARING';
-    if (progress.isServerProcessing) {
+    if (progress.status == DownloadStatus.processing) {
       final pct = progress.serverProgress.clamp(0, 99).round();
-      return pct > 0 ? 'SERVER PROCESSING · $pct%' : 'SERVER PROCESSING';
+      final label = progress.serverProcessing ? 'SERVER PROCESSING' : 'PROCESSING';
+      return pct > 0 ? '$label · $pct%' : label;
     }
     return switch (progress.status) {
       DownloadStatus.queued => 'QUEUED',
@@ -261,7 +267,6 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
     final total = progress?.knownTotalBytes ?? 0;
     final remaining = progress?.remainingBytes ?? 0;
     final speed = progress?.speedBytesPerSecond ?? 0;
-    final serverProcessing = progress?.isServerProcessing ?? false;
 
     return Container(
       width: double.infinity,
@@ -355,9 +360,7 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
                 _statDivider(),
                 _statColumn(
                   'SPEED',
-                  (serverProcessing || completed)
-                      ? '—'
-                      : (speed > 0 ? formatSpeed(speed) : '—'),
+                  completed ? '—' : (speed > 0 ? formatSpeed(speed) : '—'),
                 ),
               ],
             ),

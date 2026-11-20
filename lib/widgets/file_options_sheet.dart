@@ -13,6 +13,7 @@ enum FileAction {
   extractAudio,
   viewLocation,
   setRingtone,
+  transcribe,
 }
 
 Future<FileAction?> showFileOptionsSheet(
@@ -74,6 +75,12 @@ Future<FileAction?> showFileOptionsSheet(
               icon: Icons.graphic_eq_rounded,
               title: AppStrings.extractAudio,
               onTap: () => Navigator.pop(context, FileAction.extractAudio),
+            ),
+          if (isVideo || isAudio)
+            _OptionRow(
+              icon: Icons.article_rounded,
+              title: 'Generate transcript',
+              onTap: () => Navigator.pop(context, FileAction.transcribe),
             ),
           _OptionRow(
             icon: Icons.drive_file_rename_outline_rounded,
