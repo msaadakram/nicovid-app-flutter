@@ -103,8 +103,9 @@ class AppStrings {
   static const String bestQuality = 'Best Quality';
   static const String downloadOptions = 'Download Options';
   static const String downloadNow = 'Download';
-  static const String setDefaultResolution =
-      'Set Default Resolution & Auto Download';
+  static const String autoDownloadOnPaste =
+      'Start saving as soon as a link is parsed';
+  static const String setDefaultQuality = 'Save this quality as my default';
 
   // ── NicoSave-derived redesign copy ─────────
   static const String forNiconico = 'FOR NICONICO';

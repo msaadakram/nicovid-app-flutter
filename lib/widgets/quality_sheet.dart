@@ -178,12 +178,36 @@ class _QualitySheetState extends State<_QualitySheet> {
               ),
             ),
             const SizedBox(height: 6),
-            if (widget.preferences != null)
+            if (widget.preferences != null) ...[
               Row(
                 children: [
                   Expanded(
                     child: Text(
-                      AppStrings.setDefaultResolution,
+                      'Use ${_ordered.first.label} as my default',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textColorLight,
+                      ),
+                    ),
+                  ),
+                  Checkbox(
+                    value: widget
+                        .preferences!.defaultQualityId == _selectedId,
+                    activeColor: AppColors.colorPrimary,
+                    onChanged: (_) async {
+                      await widget.preferences!
+                          .setDefaultQuality(_selectedId);
+                      setState(() {});
+                    },
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      AppStrings.autoDownloadOnPaste,
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -197,12 +221,11 @@ class _QualitySheetState extends State<_QualitySheet> {
                     onChanged: (value) async {
                       setState(() => _autoDownload = value);
                       await widget.preferences!.setAutoDownload(value);
-                      await widget.preferences!
-                          .setDefaultQuality(_selectedId);
                     },
                   ),
                 ],
               ),
+            ],
           ],
         ),
       ),
