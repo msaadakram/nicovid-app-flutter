@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
+import 'package:flutter/foundation.dart';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_session.dart';
 import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 import 'package:ffmpeg_kit_flutter_new/statistics.dart';
@@ -54,14 +55,23 @@ class DownloadRequest {
 }
 
 /// Downloads niconico streams to the device and keeps a persisted history.
-class DownloadService {
-  DownloadService({Dio? dio, String? baseDirectory, this.preferences})
-      : _dio = dio ?? Dio(),
-        _baseDirectoryOverride = baseDirectory;
+class DownloadService extends ChangeNotifier {
+  DownloadService({
+    Dio? dio,
+    String? baseDirectory,
+    this.preferences,
+    BackendNiconicoService? backendService,
+    TranscriptService? transcriptService,
+  })  : _dio = dio ?? Dio(),
+        _baseDirectoryOverride = baseDirectory,
+        _backend = backendService ?? BackendNiconicoService(),
+        _transcriptService = transcriptService ?? TranscriptService();
 
   final Dio _dio;
   final String? _baseDirectoryOverride;
   final PreferencesService? preferences;
+  final BackendNiconicoService _backend;
+  final TranscriptService _transcriptService;
 
   final Map<String, _DownloadJob> _jobs = {};
   final List<DownloadItem> _history = [];
@@ -80,6 +90,14 @@ class DownloadService {
 
   List<DownloadItem> get history => List.unmodifiable(_history);
 
+  /// Progress for [jobId], including completed/failed jobs. Unlike
+  /// [activeDownloads], this never drops a finished job, so detail screens can
+  /// keep showing the final 100% state and transcript status.
+  DownloadProgress? progressFor(String jobId) => _jobs[jobId]?.progress;
+
+  /// True when a transcript for [videoId] already exists in the library.
+  bool hasTranscript(String videoId) => _findTranscript(videoId) != null;
+
   Future<String> startDownload(
     DownloadRequest request, {
     DownloadProgressCallback? onProgress,
@@ -96,6 +114,7 @@ class DownloadService {
         status: DownloadStatus.queued,
         videoId: request.video.id,
         thumbnailUrl: request.video.thumbnailUrl,
+        isAudio: request.type == DownloadType.audio,
       ),
       startedAt: DateTime.now(),
       onProgress: onProgress,
@@ -126,6 +145,7 @@ class DownloadService {
       ),
       startedAt: DateTime.now(),
       runner: _runThumbnail,
+      isThumbnail: true,
     );
     _jobs[id] = job;
     unawaited(_run(job));
@@ -167,6 +187,7 @@ class DownloadService {
     );
     _history.insert(0, item);
     await _persistHistory();
+    notifyListeners();
     return item;
   }
 
@@ -200,6 +221,7 @@ class DownloadService {
     );
     _history.insert(0, item);
     await _persistHistory();
+    notifyListeners();
     return item;
   }
 
@@ -418,6 +440,7 @@ class DownloadService {
       final outputPath = '$directory/$fileName';
       job.outputPath = outputPath;
       job.partFile = File('$outputPath.part');
+      _update(job, job.progress.copyWith(fileName: _fileNameWithExtension(outputPath)));
 
       final url = request.quality.videoUrl;
       final audioUrl = request.quality.audioUrl;
@@ -543,7 +566,7 @@ class DownloadService {
   /// server (default ~60 minutes).
   Future<void> _runViaBackend(_DownloadJob job) async {
     final request = job.request;
-    final service = BackendNiconicoService();
+    final service = _backend;
 
     final directory = await _baseDirectory();
     if (!await Directory(directory).exists()) {
@@ -560,6 +583,7 @@ class DownloadService {
     final partFile = File('$outputPath.part');
     job.outputPath = outputPath;
     job.partFile = partFile;
+    _update(job, job.progress.copyWith(fileName: _fileNameWithExtension(outputPath)));
 
     final url = request.video.sourceUrl;
     if (url.trim().isEmpty) {
@@ -567,13 +591,19 @@ class DownloadService {
     }
 
     void onBackendProgress(BackendJob status) {
-      final fraction = (status.progress / 100).clamp(0.0, 1.0);
+      // The backend reports a percentage (0–100) plus optional byte counters.
+      // Never write the percentage into receivedBytes/totalBytes: the UI would
+      // render it as "54 B of 100 B". Keep it in serverProgress instead.
       _update(
         job,
         job.progress.copyWith(
-          status: DownloadStatus.downloading,
-          receivedBytes: (fraction * 100).round(),
-          totalBytes: 100,
+          status: DownloadStatus.processing,
+          receivedBytes: 0,
+          totalBytes: 0,
+          speedBytesPerSecond: 0,
+          serverProgress: status.progress.clamp(0, 100).toDouble(),
+          serverReceivedBytes: status.downloadedBytes,
+          serverTotalBytes: status.totalBytes,
         ),
       );
     }
@@ -613,6 +643,17 @@ class DownloadService {
       throw Exception('The server did not return a download link');
     }
 
+    final expectedSize = result.sizeBytes > 0 ? result.sizeBytes : 0;
+    _update(
+      job,
+      job.progress.copyWith(
+        status: DownloadStatus.downloading,
+        receivedBytes: 0,
+        totalBytes: expectedSize,
+        speedBytesPerSecond: 0,
+      ),
+    );
+
     final dio = Dio();
     final cancelToken = CancelToken();
     job.cancelToken = cancelToken;
@@ -627,7 +668,11 @@ class DownloadService {
           job.progress.copyWith(
             status: DownloadStatus.downloading,
             receivedBytes: received,
-            totalBytes: total > 0 ? total : (received > 0 ? received : 1),
+            totalBytes: total > 0
+                ? total
+                : (expectedSize > 0
+                    ? expectedSize
+                    : (received > 0 ? received : 1)),
             speedBytesPerSecond: speed,
           ),
         );
@@ -973,6 +1018,163 @@ class DownloadService {
   void _update(_DownloadJob job, DownloadProgress progress) {
     job.progress = progress;
     job.onProgress?.call(progress);
+    notifyListeners();
+    if (progress.status == DownloadStatus.completed) {
+      _maybeAutoTranscribe(job);
+    }
+  }
+
+  // ── transcripts ──────────────────────────────────────────────
+  // Transcripts are generated by the backend (Whisper via Groq). They run
+  // automatically after a successful save unless the user turns that off in
+  // Settings; the download screen also exposes a manual retry button.
+
+  DownloadItem? _findTranscript(String videoId) {
+    for (final item in _history) {
+      if (item.type == MediaType.subtitle && item.videoId == videoId) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  /// Transcribe [video] on demand (used by the Transcripts tab). Returns an
+  /// existing transcript when one is already in the library.
+  Future<DownloadItem> transcribeVideo(
+    NicoVideoInfo video, {
+    void Function(double progress)? onProgress,
+  }) async {
+    final existing = _findTranscript(video.id);
+    if (existing != null) return existing;
+    return _transcribeVideo(video, onProgress: onProgress);
+  }
+
+  /// Retry/start transcription for a download job from the progress screen.
+  Future<void> transcribeJob(String jobId) async {
+    final job = _jobs[jobId];
+    if (job == null) return;
+    if (job.progress.transcriptState == TranscriptState.queued ||
+        job.progress.transcriptState == TranscriptState.generating) {
+      return;
+    }
+    job.transcriptStarted = false;
+    await _runJobTranscript(job);
+  }
+
+  void _maybeAutoTranscribe(_DownloadJob job) {
+    if (job.isThumbnail || job.transcriptStarted) return;
+    if (!(preferences?.autoTranscribe ?? true)) return;
+    job.transcriptStarted = true;
+    unawaited(_runJobTranscript(job));
+  }
+
+  Future<void> _runJobTranscript(_DownloadJob job) async {
+    if (job.progress.transcriptState == TranscriptState.queued ||
+        job.progress.transcriptState == TranscriptState.generating) {
+      return;
+    }
+    job.transcriptStarted = true;
+    final video = job.request.video;
+
+    final existing = _findTranscript(video.id);
+    if (existing != null) {
+      _setTranscript(job, TranscriptState.ready, itemId: existing.id);
+      return;
+    }
+
+    _setTranscript(job, TranscriptState.generating, progress: 0);
+    try {
+      final item = await _transcribeVideo(
+        video,
+        onProgress: (value) => _setTranscript(
+          job,
+          TranscriptState.generating,
+          progress: value,
+        ),
+      );
+      _setTranscript(
+        job,
+        TranscriptState.ready,
+        progress: 1,
+        itemId: item.id,
+      );
+    } catch (error) {
+      _setTranscript(
+        job,
+        TranscriptState.failed,
+        error: _transcriptError(error),
+      );
+    }
+  }
+
+  void _setTranscript(
+    _DownloadJob job,
+    TranscriptState state, {
+    double? progress,
+    String? itemId,
+    String? error,
+  }) {
+    _update(
+      job,
+      job.progress.copyWith(
+        transcriptState: state,
+        transcriptProgress: progress ?? job.progress.transcriptProgress,
+        transcriptItemId: itemId ?? job.progress.transcriptItemId,
+        transcriptError: error ?? '',
+      ),
+    );
+  }
+
+  Future<DownloadItem> _transcribeVideo(
+    NicoVideoInfo video, {
+    void Function(double progress)? onProgress,
+  }) async {
+    final existing = _findTranscript(video.id);
+    if (existing != null) return existing;
+
+    final backend = _backend;
+    Object? backendError;
+    try {
+      final jobId = await backend.startTranscription(
+        video.sourceUrl,
+        language: preferences?.transcriptLanguage ?? 'ja',
+        format: 'txt',
+      );
+      final result = await backend.waitForJob(
+        jobId,
+        onProgress: (status) => onProgress
+            ?.call((status.progress / 100).clamp(0.0, 1.0)),
+      );
+      final text = result.transcript?.trim() ?? '';
+      if (text.isEmpty) {
+        throw Exception('The server returned an empty transcript');
+      }
+      return await saveTranscriptText(
+        video,
+        text,
+        qualityLabel: 'Transcript (Whisper)',
+      );
+    } catch (error) {
+      backendError = error;
+    }
+
+    // Backend unavailable/failed — try the on-device timed text/comment track.
+    // A metadata-only fallback is not a real transcript, so it is rejected.
+    try {
+      final transcript = await _transcriptService.buildTranscript(video);
+      if (transcript.source == TranscriptSource.metadata) {
+        throw Exception('No captions are available for this video');
+      }
+      return await saveTranscript(video, transcript);
+    } catch (_) {
+      throw Exception(_transcriptError(backendError));
+    }
+  }
+
+  static String _transcriptError(Object? error) {
+    final raw = error?.toString().replaceFirst('Exception: ', '').trim() ?? '';
+    if (raw.isEmpty) return 'Could not generate the transcript.';
+    return raw;
   }
 
   Future<void> _persistHistory() async {
@@ -1039,12 +1241,14 @@ class _DownloadJob {
     required this.startedAt,
     this.onProgress,
     this.runner,
+    this.isThumbnail = false,
   });
 
   final String id;
   final DownloadRequest request;
   final DateTime startedAt;
   final DownloadProgressCallback? onProgress;
+  final bool isThumbnail;
 
   /// Custom worker used by jobs that do not download a media stream.
   final Future<void> Function(_DownloadJob job)? runner;
@@ -1056,6 +1260,7 @@ class _DownloadJob {
   String? outputPath;
   bool cancelRequested = false;
   bool pauseRequested = false;
+  bool transcriptStarted = false;
 
   /// Sliding window of (timestamp, bytesReceived) samples used to estimate
   /// the *current* download speed instead of an since-start average.
@@ -1129,6 +1334,9 @@ String _directoryOf(String path) {
   final index = path.lastIndexOf('/');
   return index <= 0 ? path : path.substring(0, index);
 }
+
+/// File name including its extension (e.g. `clip_sm9_720.mp4`).
+String _fileNameWithExtension(String path) => path.split('/').last;
 
 String _baseNameOf(String path) {
   final name = path.split('/').last;

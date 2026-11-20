@@ -75,12 +75,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _chevronRow(
                 icon: Icons.music_note_rounded,
                 title: 'Audio quality',
-                subtitle: '192 kbps · M4A',
+                subtitle:
+                    '${widget.preferences.audioQuality} kbps · ${widget.preferences.audioFormat.toUpperCase()}',
+                onTap: () => _pickAudioQuality(context),
               ),
               _switchRow(
-                icon: Icons.wifi_rounded,
-                title: 'Wi-Fi only',
-                subtitle: 'Pause on mobile data',
+                icon: Icons.auto_awesome_rounded,
+                title: 'Auto-download on paste',
+                subtitle: 'Start saving as soon as a link is parsed',
                 value: widget.preferences.autoDownload,
                 onChanged: (value) =>
                     widget.preferences.setAutoDownload(value),
@@ -91,15 +93,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _chevronRow(
                 icon: Icons.translate_rounded,
                 title: 'Source language',
-                subtitle: 'Auto-detect',
-                onTap: () => _toast('Language auto-detection is on'),
+                subtitle: widget.preferences.transcriptLanguage == 'en'
+                    ? 'English'
+                    : 'Japanese',
+                onTap: () => _pickLanguage(context),
               ),
               _switchRow(
-                icon: Icons.schedule_rounded,
-                title: 'Include timestamps',
-                subtitle: 'Keep [mm:ss] markers in TXT export',
-                value: true,
-                onChanged: (_) {},
+                icon: Icons.auto_awesome_rounded,
+                title: 'Auto-transcribe downloads',
+                subtitle: 'Start Whisper when a save finishes',
+                value: widget.preferences.autoTranscribe,
+                onChanged: (value) =>
+                    widget.preferences.setAutoTranscribe(value),
               ),
             ]),
             _sectionLabel(AppStrings.settingsStorageDevice),
@@ -107,11 +112,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _chevronRow(
                 icon: Icons.folder_rounded,
                 title: AppStrings.downloadsPathTitle,
-                subtitle:
-                    '$_usedMb MB used · 18.4 GB available',
+                subtitle: '$_usedMb MB used by NicoVid',
                 onTap: () => _toast(AppStrings.settingsDefaultPath),
               ),
-              _storageBar(),
             ]),
             _sectionLabel('SUPPORT & ABOUT'),
             _card([
@@ -232,22 +235,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             Icon(Icons.smart_display_rounded, color: AppColors.lime, size: 22),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _storageBar() {
-    final used = (_usedMb / 18432.0).clamp(0.02, 1.0);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(3),
-        child: LinearProgressIndicator(
-          value: used,
-          minHeight: 4,
-          backgroundColor: AppColors.sageDeep,
-          valueColor: const AlwaysStoppedAnimation<Color>(AppColors.forest),
         ),
       ),
     );
@@ -465,6 +452,98 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (selected == null) return;
     await widget.preferences.setDefaultQuality(selected);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _pickAudioQuality(BuildContext context) async {
+    const options = ['128', '192', '256', '320'];
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            Container(
+              width: 42,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.outline,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Audio bitrate',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            for (final quality in options)
+              ListTile(
+                title: Text('$quality kbps'),
+                trailing: quality == widget.preferences.audioQuality
+                    ? const Icon(Icons.check_circle_rounded,
+                        color: AppColors.forest)
+                    : null,
+                onTap: () => Navigator.pop(context, quality),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (selected == null) return;
+    await widget.preferences.setAudioQuality(selected);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _pickLanguage(BuildContext context) async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            Container(
+              width: 42,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.outline,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Spoken language',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            for (final entry in const [
+              ('ja', 'Japanese'),
+              ('en', 'English'),
+            ])
+              ListTile(
+                title: Text(entry.$2),
+                trailing: entry.$1 == widget.preferences.transcriptLanguage
+                    ? const Icon(Icons.check_circle_rounded,
+                        color: AppColors.forest)
+                    : null,
+                onTap: () => Navigator.pop(context, entry.$1),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (selected == null) return;
+    await widget.preferences.setTranscriptLanguage(selected);
     if (mounted) setState(() {});
   }
 

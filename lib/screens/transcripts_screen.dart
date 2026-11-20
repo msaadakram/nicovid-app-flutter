@@ -4,7 +4,10 @@ import '../core/app_colors.dart';
 import '../core/app_strings.dart';
 import '../core/app_theme.dart';
 import '../models/download_item.dart';
+import '../models/nico_video.dart';
+import '../services/backend_niconico_service.dart';
 import '../services/download_service.dart';
+import '../services/niconico_service.dart';
 import '../services/preferences_service.dart';
 import 'transcript_reader_screen.dart';
 
@@ -13,12 +16,12 @@ class TranscriptsScreen extends StatefulWidget {
     super.key,
     required this.preferences,
     required this.downloadService,
-    this.onGenerate,
+    this.niconicoService,
   });
 
   final PreferencesService preferences;
   final DownloadService downloadService;
-  final VoidCallback? onGenerate;
+  final NiconicoService? niconicoService;
 
   @override
   State<TranscriptsScreen> createState() => _TranscriptsScreenState();
@@ -27,6 +30,30 @@ class TranscriptsScreen extends StatefulWidget {
 class _TranscriptsScreenState extends State<TranscriptsScreen> {
   String _query = '';
   int _tab = 0; // 0 = all, 1 = ready
+  bool _generating = false;
+  double _generateProgress = 0;
+  String _generateTitle = 'Preparing…';
+  int _lastHistoryLength = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastHistoryLength = widget.downloadService.history.length;
+    widget.downloadService.addListener(_onServiceChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.downloadService.removeListener(_onServiceChanged);
+    super.dispose();
+  }
+
+  void _onServiceChanged() {
+    final length = widget.downloadService.history.length;
+    if (length == _lastHistoryLength) return;
+    _lastHistoryLength = length;
+    if (mounted) setState(() {});
+  }
 
   List<DownloadItem> get _transcripts {
     final items = widget.downloadService.history
@@ -64,6 +91,7 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
                   _buildHeadline(),
                   _buildSearch(),
                   _buildFilters(),
+                  if (_generating) _buildGeneratingBanner(),
                   if (transcripts.isEmpty)
                     SizedBox(
                       height: 360,
@@ -286,6 +314,28 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
                 color: AppColors.textColorLight,
               ),
             ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: 220,
+              child: OutlinedButton.icon(
+                onPressed: _generating ? null : _newTranscript,
+                icon: const Icon(Icons.link_rounded, size: 18),
+                label: const Text(
+                  AppStrings.transcriptsGenerate,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.forest,
+                  side: const BorderSide(color: AppColors.sageDeep),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -297,7 +347,7 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
       top: false,
       minimum: const EdgeInsets.fromLTRB(16, 6, 16, 16),
       child: InkWell(
-        onTap: widget.onGenerate,
+        onTap: _generating ? null : _newTranscript,
         borderRadius: BorderRadius.circular(999),
         child: Container(
           height: 56,
@@ -306,14 +356,20 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
             color: AppColors.forest,
             borderRadius: BorderRadius.all(Radius.circular(999)),
           ),
-          child: const Row(
+          child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.add_rounded, size: 21, color: Colors.white),
-              SizedBox(width: 8),
+              Icon(
+                _generating
+                    ? Icons.graphic_eq_rounded
+                    : Icons.add_rounded,
+                size: 21,
+                color: Colors.white,
+              ),
+              const SizedBox(width: 8),
               Text(
-                AppStrings.newTranscript,
-                style: TextStyle(
+                _generating ? 'Transcribing…' : AppStrings.newTranscript,
+                style: const TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.1,
@@ -325,6 +381,126 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildGeneratingBanner() {
+    final pct = (_generateProgress * 100).clamp(0, 100).round();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          color: AppColors.sage,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.graphic_eq_rounded,
+                    size: 17, color: AppColors.forest),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _generateTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.forestDeep,
+                    ),
+                  ),
+                ),
+                Text(
+                  pct > 0 ? '$pct%' : '…',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.forest,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: _generateProgress > 0 ? _generateProgress : null,
+                minHeight: 4,
+                backgroundColor: AppColors.sageDeep,
+                valueColor:
+                    const AlwaysStoppedAnimation<Color>(AppColors.forest),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _newTranscript() async {
+    if (_generating) return;
+    final input = await showDialog<String>(
+      context: context,
+      builder: (context) => const _TranscriptLinkDialog(),
+    );
+    if (input == null || input.isEmpty || !mounted) return;
+
+    setState(() {
+      _generating = true;
+      _generateProgress = 0;
+      _generateTitle = 'Preparing transcript…';
+    });
+
+    try {
+      final video = await _resolveVideo(input);
+      if (!mounted) return;
+      setState(() => _generateTitle = video.title);
+
+      final item = await widget.downloadService.transcribeVideo(
+        video,
+        onProgress: (value) {
+          if (!mounted) return;
+          setState(() => _generateProgress = value.clamp(0, 1));
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _generating = false;
+        _generateProgress = 0;
+      });
+      _toast('${item.title} saved');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _generating = false;
+        _generateProgress = 0;
+      });
+      _toast(
+        error.toString().replaceFirst('Exception: ', '').trim().isEmpty
+            ? 'Could not generate the transcript.'
+            : error.toString().replaceFirst('Exception: ', '').trim(),
+      );
+    }
+  }
+
+  Future<NicoVideoInfo> _resolveVideo(String input) async {
+    try {
+      final service = widget.niconicoService ?? NiconicoService();
+      return await service.fetchVideo(input);
+    } catch (_) {
+      final info = await BackendNiconicoService().fetchInfo(input);
+      return info.toNicoVideoInfo();
+    }
+  }
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _openReader(DownloadItem item) {
@@ -440,4 +616,50 @@ String _fileSize(int bytes) {
     unit++;
   }
   return '${size.toStringAsFixed(unit == 0 ? 0 : 1)} ${units[unit]}';
+}
+
+/// Dialog that asks for a Niconico link to transcribe. It owns its text
+/// controller so the controller lives exactly as long as the dialog.
+class _TranscriptLinkDialog extends StatefulWidget {
+  const _TranscriptLinkDialog();
+
+  @override
+  State<_TranscriptLinkDialog> createState() => _TranscriptLinkDialogState();
+}
+
+class _TranscriptLinkDialogState extends State<_TranscriptLinkDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('New transcript'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.url,
+        textInputAction: TextInputAction.go,
+        decoration: const InputDecoration(
+          hintText: 'https://www.nicovideo.jp/watch/sm9',
+        ),
+        onSubmitted: (value) => Navigator.pop(context, value.trim()),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text(AppStrings.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text.trim()),
+          child: const Text('Transcribe'),
+        ),
+      ],
+    );
+  }
 }

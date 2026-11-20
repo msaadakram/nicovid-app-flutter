@@ -14,6 +14,7 @@ import '../services/download_service.dart';
 import '../services/preferences_service.dart';
 import '../widgets/download_item_card.dart';
 import '../widgets/file_options_sheet.dart';
+import 'download_progress_screen.dart';
 
 class DownloadsScreen extends StatefulWidget {
   const DownloadsScreen({
@@ -39,12 +40,26 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   void initState() {
     super.initState();
     int last = -1;
-    _timer = Timer.periodic(const Duration(seconds: 2), (_) {
+    _timer = Timer.periodic(const Duration(milliseconds: 500), (_) {
       if (!mounted) return;
-      final active = widget.downloadService.activeDownloads.length +
-          widget.downloadService.history.length;
-      if (active == last) return;
-      last = active;
+      final active = widget.downloadService.activeDownloads;
+      final signature = Object.hashAll(<Object>[
+        active.length,
+        widget.downloadService.history.length,
+        for (final job in active) ...<Object>[
+          job.id,
+          job.status.index,
+          job.receivedBytes,
+          job.totalBytes,
+          job.serverProgress.clamp(0, 99).round(),
+          job.serverReceivedBytes,
+          job.serverTotalBytes,
+          job.transcriptState.index,
+          job.transcriptProgress.round(),
+        ],
+      ]);
+      if (signature == last) return;
+      last = signature;
       setState(() {});
     });
   }
@@ -362,92 +377,161 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     final jobs = widget.downloadService.activeDownloads;
     if (jobs.isEmpty) return const SizedBox.shrink();
     final job = jobs.first;
-    final total = job.totalBytes;
-    final received = job.receivedBytes;
-    final fraction = total > 0 ? (received / total).clamp(0.0, 1.0) : 0.0;
+    final fraction = job.progress;
+    final downloaded = job.downloadedBytes;
+    final total = job.knownTotalBytes;
+    final remaining = job.remainingBytes;
+    final speed = job.speedBytesPerSecond;
+    final server = job.isServerProcessing;
+    final percent = job.percent;
+
+    String eta;
+    if (server) {
+      eta = 'Fetching + muxing on the server';
+    } else if (speed > 0 && remaining > 0) {
+      final seconds = (remaining / speed).ceil();
+      eta = '${formatSpeed(speed)} · ~${_shortDuration(seconds)} left';
+    } else if (speed > 0) {
+      eta = formatSpeed(speed);
+    } else {
+      eta = 'Starting…';
+    }
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        decoration: const BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.all(Radius.circular(20)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'DOWNLOADING',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.6,
-                color: AppColors.forest,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              job.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.2,
-                color: AppColors.ink,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'MP4 · ${job.videoId}',
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textColorLight,
-              ),
-            ),
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: fraction == 0 ? null : fraction,
-                minHeight: 5,
-                backgroundColor: AppColors.sageDeep,
-                valueColor: const AlwaysStoppedAnimation<Color>(AppColors.lime),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Row(
+      child: Material(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => _openProgress(job),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    '${formatFileSize(received)} of ${formatFileSize(total)}',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: AppColors.textColorLight,
-                      fontWeight: FontWeight.w600,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        server
+                            ? 'SERVER PROCESSING · $percent%'
+                            : 'DOWNLOADING · $percent%',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.6,
+                          color: AppColors.forest,
+                        ),
+                      ),
                     ),
+                    TextButton.icon(
+                      onPressed: () => _cancelJob(job.id),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.redDanger,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.close_rounded, size: 15),
+                      label: const Text(
+                        'Cancel',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Text(
+                  job.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    color: AppColors.ink,
                   ),
                 ),
-                TextButton.icon(
-                  onPressed: () => _cancelJob(job.id),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.redDanger,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                const SizedBox(height: 2),
+                Text(
+                  'MP4 · ${job.videoId ?? ''}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textColorLight,
                   ),
-                  icon: const Icon(Icons.close_rounded, size: 16),
-                  label: const Text(
-                    'Cancel',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
+                ),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: fraction == 0 ? null : fraction,
+                    minHeight: 5,
+                    backgroundColor: AppColors.sageDeep,
+                    valueColor:
+                        const AlwaysStoppedAnimation<Color>(AppColors.lime),
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        total > 0
+                            ? '${formatFileSize(downloaded)} of ${formatFileSize(total)}'
+                            : formatFileSize(downloaded),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textColorLight,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
+                    if (total > 0)
+                      Text(
+                        '${formatFileSize(remaining)} left',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.forest,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  eta,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textMuted,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
             ),
-          ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static String _shortDuration(int seconds) {
+    if (seconds < 60) return '${seconds}s';
+    final m = seconds ~/ 60;
+    final s = seconds % 60;
+    return s == 0 ? '${m}m' : '${m}m ${s}s';
+  }
+
+  void _openProgress(DownloadProgress job) {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => DownloadProgressScreen(
+          jobId: job.id,
+          downloadService: widget.downloadService,
+          videoTitle: job.title,
         ),
       ),
     );

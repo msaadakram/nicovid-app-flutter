@@ -15,6 +15,8 @@ class PreferencesService extends ChangeNotifier {
   static const String _keyDefaultQuality = 'default_quality';
   static const String _keyAudioFormat = 'audio_format';
   static const String _keyAudioQuality = 'audio_quality';
+  static const String _keyAutoTranscribe = 'auto_transcribe';
+  static const String _keyTranscriptLanguage = 'transcript_language';
   static const String _keyWatchlist = 'watchlist';
   static const String _keyHistory = 'parse_history';
   static const String _keyOnboarded = 'onboarded';
@@ -37,6 +39,23 @@ class PreferencesService extends ChangeNotifier {
 
   Future<void> setAudioQuality(String value) async {
     await _prefs.setString(_keyAudioQuality, value);
+    notifyListeners();
+  }
+
+  /// Start a Whisper transcript automatically when a download finishes.
+  bool get autoTranscribe => _prefs.getBool(_keyAutoTranscribe) ?? true;
+
+  Future<void> setAutoTranscribe(bool value) async {
+    await _prefs.setBool(_keyAutoTranscribe, value);
+    notifyListeners();
+  }
+
+  /// Language passed to the transcription backend ('ja' or 'en').
+  String get transcriptLanguage =>
+      _prefs.getString(_keyTranscriptLanguage) ?? 'ja';
+
+  Future<void> setTranscriptLanguage(String value) async {
+    await _prefs.setString(_keyTranscriptLanguage, value);
     notifyListeners();
   }
 

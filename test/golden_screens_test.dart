@@ -1,5 +1,7 @@
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nicovid/app.dart';
@@ -7,9 +9,11 @@ import 'package:nicovid/core/app_theme.dart';
 import 'package:nicovid/models/download_item.dart';
 import 'package:nicovid/models/nico_video.dart';
 import 'package:nicovid/screens/download_options_screen.dart';
+import 'package:nicovid/screens/download_progress_screen.dart';
 import 'package:nicovid/screens/transcript_reader_screen.dart';
 import 'package:nicovid/screens/video_unavailable_screen.dart';
 import 'package:nicovid/screens/watchlist_screen.dart';
+import 'package:nicovid/services/backend_niconico_service.dart';
 import 'package:nicovid/services/download_service.dart';
 import 'package:nicovid/services/niconico_service.dart';
 import 'package:nicovid/services/preferences_service.dart';
@@ -250,6 +254,116 @@ This narrow lane has been unchanged for over two hundred years.
     );
   });
 
+  testWidgets('09 download progress shows live numbers', (tester) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final tempDir = Directory.systemTemp.createTempSync('nicovid_progress');
+    addTearDown(() {
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+
+    final dio = Dio()..httpClientAdapter = _SlowVideoAdapter();
+    final service = DownloadService(
+      dio: dio,
+      baseDirectory: tempDir.path,
+      backendService: _FakeBackend(),
+    );
+
+    const video = _progressVideo;
+    late String jobId;
+    await tester.runAsync(() async {
+      jobId = await service.startDownload(
+        DownloadRequest(video: video, quality: video.qualities.first),
+      );
+      // Wait until a few chunks have arrived so the numbers are real.
+      for (var attempt = 0; attempt < 200; attempt++) {
+        final received = service.progressFor(jobId)?.receivedBytes ?? 0;
+        if (received >= 4 * 64 * 1024) break;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: DownloadProgressScreen(
+          jobId: jobId,
+          downloadService: service,
+          videoTitle: video.title,
+          video: video,
+        ),
+      ),
+    );
+    await tester.pump();
+    // The screen polls every 400 ms — advance the clock so it re-renders.
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump();
+
+    // Downloaded / remaining / speed are always visible while transferring.
+    expect(find.text('DOWNLOADED'), findsOneWidget);
+    expect(find.text('REMAINING'), findsOneWidget);
+    expect(find.text('SPEED'), findsOneWidget);
+    expect(find.textContaining('left'), findsWidgets);
+    expect(find.textContaining('total'), findsWidgets);
+    expect(find.text('Pause'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
+  });
+
+  testWidgets('10 download complete', (tester) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final tempDir = Directory.systemTemp.createTempSync('nicovid_complete');
+    addTearDown(() {
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+
+    final dio = Dio()..httpClientAdapter = _SlowVideoAdapter();
+    final service = DownloadService(
+      dio: dio,
+      baseDirectory: tempDir.path,
+      backendService: _FakeBackend(),
+    );
+
+    const video = _progressVideo;
+    late String jobId;
+    await tester.runAsync(() async {
+      jobId = await service.startDownload(
+        DownloadRequest(video: video, quality: video.qualities.first),
+      );
+      for (var attempt = 0; attempt < 400; attempt++) {
+        final state = service.progressFor(jobId)?.transcriptState;
+        if (state == TranscriptState.ready) break;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: DownloadProgressScreen(
+          jobId: jobId,
+          downloadService: service,
+          videoTitle: video.title,
+          video: video,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump();
+
+    await expectLater(
+      find.byType(DownloadProgressScreen),
+      matchesGoldenFile('goldens/10_download_complete.png'),
+    );
+  });
+
   testWidgets('07 video unavailable', (tester) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 3.0;
@@ -272,4 +386,100 @@ This narrow lane has been unchanged for over two hundred years.
   });
 
 
+}
+
+const _progressVideo = NicoVideoInfo(
+  id: 'sm12345678',
+  title: 'A walk through Kyoto',
+  description: 'Weekend Journal',
+  thumbnailUrl: '',
+  durationSeconds: 482,
+  channelName: 'Weekend Journal',
+  channelId: '42',
+  registeredAt: null,
+  viewCount: 12800,
+  commentCount: 420,
+  likeCount: 1337,
+  tags: ['kyoto', 'travel'],
+  qualities: [
+    NicoQuality(
+      id: '720',
+      label: 'HD 720p',
+      height: 720,
+      width: 1280,
+      videoUrl: 'https://example.test/video.mp4',
+    ),
+  ],
+  sourceUrl: 'https://www.nicovideo.jp/watch/sm12345678',
+);
+
+/// Returns a finished transcript without touching the network.
+class _FakeBackend extends BackendNiconicoService {
+  _FakeBackend() : super(dio: Dio());
+
+  @override
+  Future<String> startTranscription(
+    String url, {
+    String format = 'txt',
+    String language = 'ja',
+  }) async {
+    return 'job_golden';
+  }
+
+  @override
+  Future<BackendJobResult> waitForJob(
+    String jobId, {
+    Duration pollInterval = const Duration(milliseconds: 1500),
+    void Function(BackendJob status)? onProgress,
+    bool Function()? isCanceled,
+  }) async {
+    return const BackendJobResult(
+      jobId: 'job_golden',
+      status: BackendJobStatus.completed,
+      filename: 'transcript.txt',
+      sizeBytes: 12,
+      downloadUrl: '/download/transcript.txt',
+      transcript: 'A walk through Kyoto',
+      segments: null,
+      jsonFilename: null,
+      jsonDownloadUrl: null,
+      jsonSizeBytes: 0,
+      error: null,
+      expiresAt: null,
+    );
+  }
+}
+
+/// Streams a video slowly so the progress screen can be rendered mid-transfer.
+class _SlowVideoAdapter implements HttpClientAdapter {
+  static const int _chunkSize = 64 * 1024;
+  static const int _chunks = 16;
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return ResponseBody(
+      _stream(),
+      200,
+      headers: <String, List<String>>{
+        Headers.contentLengthHeader: <String>[
+          '${_chunkSize * _chunks}',
+        ],
+        Headers.contentTypeHeader: <String>['video/mp4'],
+      },
+    );
+  }
+
+  Stream<Uint8List> _stream() async* {
+    for (var index = 0; index < _chunks; index++) {
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      yield Uint8List(_chunkSize);
+    }
+  }
 }

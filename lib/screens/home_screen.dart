@@ -247,6 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
           jobId: jobId,
           downloadService: widget.downloadService,
           videoTitle: video.title,
+          video: video,
         ),
       ),
     );
@@ -301,56 +302,19 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _downloadTranscript() async {
     final video = _video;
     if (video == null) return;
-    final sourceUrl = video.sourceUrl;
     _toast('Preparing transcript...');
-
-    // Transcripts live on the backend (api.downforge.me) — Whisper transcription.
-    final item = await _buildTranscriptViaBackend(sourceUrl);
-    if (item != null) {
+    try {
+      final item = await widget.downloadService.transcribeVideo(video);
       if (!mounted) return;
       _toast('${item.title} saved');
       setState(() {});
-      return;
-    }
-
-    // Server unavailable/failed — fall back to on-device timed-text parsing
-    final service = widget.transcriptService ?? TranscriptService();
-    try {
-      final transcript = await service.buildTranscript(video);
-      if (!mounted) return;
-      final saved =
-          await widget.downloadService.saveTranscript(video, transcript);
-      if (!mounted) return;
-      _toast('${saved.title} saved');
-      setState(() {});
     } catch (error) {
       if (!mounted) return;
-      _toast('Could not create the transcript: $error');
-    }
-  }
-
-  /// Ask the backend to transcribe the video. Returns null when the server is
-  /// unavailable or can't transcribe it, so the caller can fall back.
-  Future<DownloadItem?> _buildTranscriptViaBackend(String sourceUrl) async {
-    final video = _video;
-    if (video == null) return null;
-    final service = BackendNiconicoService();
-    try {
-      final jobId = await service.startTranscription(
-        sourceUrl,
-        language: 'ja',
-        format: 'txt',
+      _toast(
+        error.toString().replaceFirst('Exception: ', '').trim().isEmpty
+            ? 'Could not create the transcript'
+            : error.toString().replaceFirst('Exception: ', '').trim(),
       );
-      final result = await service.waitForJob(jobId);
-      final text = result.transcript?.trim() ?? '';
-      if (text.isEmpty) return null;
-      return await widget.downloadService.saveTranscriptText(
-        video,
-        text,
-        qualityLabel: 'Transcript (server)',
-      );
-    } catch (_) {
-      return null;
     }
   }
 

@@ -384,25 +384,74 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
 
 
   Widget _transcriptSettings() {
+    final language = widget.preferences.transcriptLanguage;
     return _SettingsCard(
-      children: const [
+      children: [
         _SettingsRow(
           title: 'Source language',
-          subtitle: 'English · Auto-detected',
-          trailing: Icon(Icons.keyboard_arrow_down_rounded,
+          subtitle: language == 'en' ? 'English' : 'Japanese',
+          trailing: const Icon(Icons.keyboard_arrow_down_rounded,
               color: AppColors.forest, size: 22),
+          onTap: _pickTranscriptLanguage,
         ),
-        _SettingsRow(
-          title: 'Export formats',
-          subtitle: 'TXT for reading · SRT subtitles',
+        const _SettingsRow(
+          title: 'Export format',
+          subtitle: 'TXT · plain text',
           trailing: Icon(Icons.check_rounded, color: AppColors.forest, size: 22),
         ),
-        _SettingsRow(
+        const _SettingsRow(
           title: 'AI-generated, in the original language.',
           subtitle: 'Review names and captions before sharing.',
         ),
       ],
     );
+  }
+
+  Future<void> _pickTranscriptLanguage() async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            Container(
+              width: 42,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.outline,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Spoken language',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            for (final entry in const [
+              ('ja', 'Japanese'),
+              ('en', 'English'),
+            ])
+              ListTile(
+                title: Text(entry.$2),
+                trailing: entry.$1 == widget.preferences.transcriptLanguage
+                    ? const Icon(Icons.check_circle_rounded,
+                        color: AppColors.forest)
+                    : null,
+                onTap: () => Navigator.pop(context, entry.$1),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (selected == null) return;
+    await widget.preferences.setTranscriptLanguage(selected);
+    if (mounted) setState(() {});
   }
 
   Widget _saveToRow() {
@@ -433,7 +482,8 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
             ),
           ),
           const Spacer(),
-          const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+          const Icon(Icons.lock_outline_rounded,
+              color: AppColors.textMuted, size: 16),
         ],
       ),
     );

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nicovid/models/download_item.dart';
 import 'package:nicovid/models/nico_video.dart';
 import 'package:nicovid/models/transcript.dart';
+import 'package:nicovid/services/backend_niconico_service.dart';
 import 'package:nicovid/services/download_service.dart';
 
 void main() {
@@ -40,6 +41,56 @@ void main() {
       expect(formatDuration(0), '00:00');
       expect(formatDuration(75), '01:15');
       expect(formatDuration(3725), '1:02:05');
+    });
+  });
+
+  group('progress model', () {
+    test('server percentage is not mistaken for bytes', () {
+      const progress = DownloadProgress(
+        id: 'dl_1',
+        title: 'Test',
+        receivedBytes: 0,
+        totalBytes: 0,
+        status: DownloadStatus.processing,
+        serverProgress: 42,
+        serverReceivedBytes: 5 * 1024 * 1024,
+        serverTotalBytes: 10 * 1024 * 1024,
+      );
+
+      expect(progress.percent, 42);
+      expect(progress.downloadedBytes, 5 * 1024 * 1024);
+      expect(progress.remainingBytes, 5 * 1024 * 1024);
+      expect(progress.knownTotalBytes, 10 * 1024 * 1024);
+      expect(progress.progress, closeTo(0.42, 0.0001));
+    });
+
+    test('server 100% stays below 100 until the file transfers', () {
+      const progress = DownloadProgress(
+        id: 'dl_1',
+        title: 'Test',
+        receivedBytes: 0,
+        totalBytes: 0,
+        status: DownloadStatus.processing,
+        serverProgress: 100,
+      );
+
+      expect(progress.percent, 99);
+    });
+
+    test('transfer exposes downloaded and remaining bytes', () {
+      const progress = DownloadProgress(
+        id: 'dl_1',
+        title: 'Test',
+        receivedBytes: 4 * 1024 * 1024,
+        totalBytes: 10 * 1024 * 1024,
+        status: DownloadStatus.downloading,
+        speedBytesPerSecond: 1024 * 1024,
+      );
+
+      expect(progress.percent, 40);
+      expect(progress.remainingBytes, 6 * 1024 * 1024);
+      expect(progress.downloadedBytes, 4 * 1024 * 1024);
+      expect(progress.knownTotalBytes, 10 * 1024 * 1024);
     });
   });
 
@@ -114,14 +165,72 @@ void main() {
       final dio = Dio()..httpClientAdapter = _ImageAdapter();
       final service = DownloadService(dio: dio, baseDirectory: tempDir.path);
 
-      await service.startThumbnailDownload(video);
+      final jobId = await service.startThumbnailDownload(video);
       await _waitUntil(() => service.history.isNotEmpty);
+      await _waitUntil(
+        () => service.progressFor(jobId)?.status == DownloadStatus.completed,
+      );
 
       final item = service.history.first;
       expect(item.type, MediaType.image);
       expect(item.filePath.endsWith('.jpg'), isTrue);
       expect(File(item.filePath).existsSync(), isTrue);
       expect(item.sizeBytes, 3);
+      expect(service.activeDownloads, isEmpty);
+      expect(service.progressFor(jobId), isNotNull);
+      expect(service.progressFor(jobId)?.status, DownloadStatus.completed);
+    });
+
+    test('auto-transcribes a finished video download', () async {
+      final quality = const NicoQuality(
+        id: '1080',
+        label: 'FHD 1080p',
+        height: 1080,
+        videoUrl: 'https://example.test/video.mp4',
+      );
+      final dio = Dio()..httpClientAdapter = _VideoAdapter();
+      final service = DownloadService(
+        dio: dio,
+        baseDirectory: tempDir.path,
+        backendService: _FakeBackend(),
+      );
+
+      final jobId = await service.startDownload(
+        DownloadRequest(video: video, quality: quality),
+      );
+      await _waitUntil(
+        () => service.progressFor(jobId)?.status == DownloadStatus.completed,
+      );
+      await _waitUntil(() => service.hasTranscript(video.id));
+
+      expect(
+        service.progressFor(jobId)?.transcriptState,
+        TranscriptState.ready,
+      );
+      expect(service.history.any((item) => item.type == MediaType.video), isTrue);
+      expect(
+        service.history.any((item) => item.type == MediaType.subtitle),
+        isTrue,
+      );
+    });
+
+    test('transcribes through the backend and saves a subtitle', () async {
+      final service = DownloadService(
+        baseDirectory: tempDir.path,
+        backendService: _FakeBackend(),
+      );
+
+      final item = await service.transcribeVideo(video);
+      expect(item.type, MediaType.subtitle);
+      expect(item.qualityLabel, 'Transcript (Whisper)');
+      expect(File(item.filePath).readAsStringSync(), 'hello from whisper');
+      expect(service.hasTranscript(video.id), isTrue);
+      expect(service.history.length, 1);
+
+      // Asking again returns the existing transcript instead of duplicating it.
+      final again = await service.transcribeVideo(video);
+      expect(again.id, item.id);
+      expect(service.history.length, 1);
     });
 
     test('writes a transcript file and stores it in the history', () async {
@@ -149,8 +258,81 @@ void main() {
       expect(File(item.filePath).readAsStringSync(), contains('Hello'));
       expect(service.history.length, 1);
       expect(service.history.first.id, item.id);
+      expect(service.hasTranscript(video.id), isTrue);
     });
   });
+}
+
+class _VideoAdapter implements HttpClientAdapter {
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return ResponseBody(
+      Stream<Uint8List>.fromIterable(<Uint8List>[
+        Uint8List.fromList(<int>[1, 2, 3, 4]),
+      ]),
+      200,
+      headers: <String, List<String>>{
+        Headers.contentLengthHeader: <String>['4'],
+        Headers.contentTypeHeader: <String>['video/mp4'],
+      },
+    );
+  }
+}
+
+class _FakeBackend extends BackendNiconicoService {
+  _FakeBackend() : super(dio: Dio());
+
+  @override
+  Future<String> startTranscription(
+    String url, {
+    String format = 'txt',
+    String language = 'ja',
+  }) async {
+    return 'job_1';
+  }
+
+  @override
+  Future<BackendJobResult> waitForJob(
+    String jobId, {
+    Duration pollInterval = const Duration(milliseconds: 1500),
+    void Function(BackendJob status)? onProgress,
+    bool Function()? isCanceled,
+  }) async {
+    onProgress?.call(
+      const BackendJob(
+        id: 'job_1',
+        status: BackendJobStatus.transcribing,
+        type: 'transcript',
+        progress: 50,
+        downloadedBytes: 0,
+        totalBytes: 0,
+        speedBytesPerSecond: 0,
+        error: null,
+        transcript: null,
+      ),
+    );
+    return const BackendJobResult(
+      jobId: 'job_1',
+      status: BackendJobStatus.completed,
+      filename: 'transcript.txt',
+      sizeBytes: 19,
+      downloadUrl: '/download/transcript.txt',
+      transcript: 'hello from whisper',
+      segments: null,
+      jsonFilename: null,
+      jsonDownloadUrl: null,
+      jsonSizeBytes: 0,
+      error: null,
+      expiresAt: null,
+    );
+  }
 }
 
 Future<void> _waitUntil(bool Function() condition) async {

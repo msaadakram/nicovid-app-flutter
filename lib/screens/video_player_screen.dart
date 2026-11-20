@@ -7,8 +7,8 @@ import '../core/app_colors.dart';
 import '../models/nico_video.dart';
 import '../services/download_service.dart';
 import '../services/preferences_service.dart';
-import '../services/backend_niconico_service.dart';
 import '../services/transcript_service.dart';
+import 'download_progress_screen.dart';
 import '../widgets/quality_sheet.dart';
 
 class VideoPlayerScreen extends StatefulWidget {
@@ -377,7 +377,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       durationSeconds: widget.video.durationSeconds,
     );
     if (selection == null || !mounted) return;
-    await widget.downloadService.startDownload(
+    final jobId = await widget.downloadService.startDownload(
       DownloadRequest(
         video: widget.video,
         quality: selection.quality,
@@ -386,8 +386,16 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       ),
     );
     if (!mounted) return;
-    _toast(
-      selection.isAudio ? 'Audio download started' : 'Download started',
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => DownloadProgressScreen(
+          jobId: jobId,
+          downloadService: widget.downloadService,
+          videoTitle: widget.video.title,
+          video: widget.video,
+        ),
+      ),
     );
   }
 
@@ -404,43 +412,17 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
   Future<void> _downloadTranscript() async {
     final video = widget.video;
     _toast('Preparing transcript...');
-
-    // Transcripts live on the backend — Whisper/Groq transcription.
     try {
-      final service = BackendNiconicoService();
-      final jobId = await service.startTranscription(
-        video.sourceUrl,
-        language: widget.preferences?.audioFormat == 'm4a' ? 'ja' : 'ja',
-        format: 'txt',
-      );
-      final result = await service.waitForJob(jobId);
-      final text = result.transcript?.trim() ?? '';
-      if (text.isEmpty) {
-        throw Exception('The server returned an empty transcript');
-      }
-      final item = await widget.downloadService.saveTranscriptText(
-        video,
-        text,
-        qualityLabel: 'Transcript (server)',
-      );
-      if (!mounted) return;
-      _toast('${item.title} saved');
-      return;
-    } catch (_) {
-      // Backend unavailable/failed — fall back to on-device captions.
-    }
-
-    final service = widget.transcriptService ?? TranscriptService();
-    try {
-      final transcript = await service.buildTranscript(widget.video);
-      if (!mounted) return;
-      final item = await widget.downloadService
-          .saveTranscript(widget.video, transcript);
+      final item = await widget.downloadService.transcribeVideo(video);
       if (!mounted) return;
       _toast('${item.title} saved');
     } catch (error) {
       if (!mounted) return;
-      _toast('Could not create the transcript: $error');
+      _toast(
+        error.toString().replaceFirst('Exception: ', '').trim().isEmpty
+            ? 'Could not create the transcript'
+            : error.toString().replaceFirst('Exception: ', '').trim(),
+      );
     }
   }
 

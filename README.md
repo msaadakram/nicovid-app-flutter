@@ -15,11 +15,19 @@ No login, no account, no desktop software.
 - 🔁 **Automatic fallback to a backend** ([api.downforge.me](https://api.downforge.me),
   yt-dlp + ffmpeg hosted on Heroku) when a video can't be resolved from the
   device — e.g. regional blocks — so downloads and transcripts still work
-- 📝 **Server-side transcripts** (Whisper via Groq) permanently served by the
-  backend; on-device timed-text parsing kept as a fallback
+- 📝 **Server-side transcripts** (Whisper via Groq). Transcription starts
+  automatically when a save finishes (turn it off in Settings) and can be started
+  or retried any time from the download screen or the Transcripts tab;
+  on-device timed-text parsing is kept as a fallback
+- 📊 **Live download progress** — downloaded, remaining, speed and an honest ETA
+  with a rolling speed window, plus a real *server processing* phase
+  (`api.downforge.me` jobs report a percentage, never fake bytes)
+- ⛔ **Cancel anywhere** — the cancel token also hits the transfer phase, so
+  stopping a job neither keeps streaming nor leaves `.part` files behind
 
 - 🎬 **Every quality level** the upload offers — FHD 1080p down to mobile-friendly SD
 - ⚡ **Fast downloads** with a foreground service, pause-friendly progress UI
+- 🔊 **Audio-only saves** — MP3/M4A/WAV at 128–320 kbps (FFmpeg)
 - 🔗 **Deep links** — `nicovideo.jp/watch/…` URLs open directly in NicoVid
 - 💬 **Transcripts / timed text** saved as readable text next to the video
 - 🔊 **1-tap MP3 audio extraction** (FFmpeg)
@@ -42,8 +50,12 @@ No login, no account, no desktop software.
 
 **Design system:** forest `#182B27`, lime `#D2F382`, warm canvas `#F4F6F3`,
 Fraunces (display) + Plus Jakarta Sans (UI). Full mockups and the design deck
-live in `store/ui/` (11 golden-rendered screens, contact sheet, and a
-14-page PDF).
+live in `store/ui/` (10 golden-rendered screens, a contact sheet, and an
+11-page PDF).
+
+```bash
+python3 tool/build_deliverables.py   # regenerate store/ui from test/goldens
+```
 
 ## Getting started
 
@@ -86,12 +98,16 @@ lib/
   widgets/                   # platform pills, preview card, sheets, banners, shared bits
 android/                     # applicationId com.nicovid.downloader
 store/                       # Play Store listing artwork (icons)
-test/                        # unit + widget tests (51 cases)
+tool/                        # store/ui deliverables generator
+test/                        # unit + widget tests (80 cases)
 ```
 
 ## Privacy
 
-NicoVid collects **nothing**. Requests go directly to nicovideo.jp; watchlist,
-history and settings live in on-device storage only. Full policy:
+NicoVid collects **nothing**. Requests go directly to nicovideo.jp; when a video
+can't be resolved from the device the watch URL is sent to `api.downforge.me`,
+which answers with media details and a download link — no personal data, no
+accounts, no identifiers. Watchlist, history and settings live in on-device
+storage only. Full policy:
 `https://nicovid-app-policy.pages.dev/privacy` (see also
 [nicovid-app-policy](https://github.com/msaadakram/nicovid-app-policy)).

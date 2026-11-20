@@ -61,7 +61,7 @@ class HomeShellState extends State<HomeShell> {
           TranscriptsScreen(
             preferences: widget.preferences,
             downloadService: widget.downloadService,
-            onGenerate: () => goToTab(0),
+            niconicoService: widget.niconicoService,
           ),
           SettingsScreen(
             preferences: widget.preferences,

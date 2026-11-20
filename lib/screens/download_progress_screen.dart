@@ -37,10 +37,7 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
   void initState() {
     super.initState();
     _refresh();
-    _timer = Timer.periodic(
-      const Duration(milliseconds: 400),
-      (_) => _refresh(),
-    );
+    _ensureTimer();
   }
 
   @override
@@ -49,64 +46,77 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
     super.dispose();
   }
 
+  void _ensureTimer() {
+    _timer ??= Timer.periodic(
+      const Duration(milliseconds: 400),
+      (_) => _refresh(),
+    );
+  }
+
   void _refresh() {
-    final jobs = widget.downloadService.activeDownloads;
-    DownloadProgress? match;
-    for (final job in jobs) {
-      if (job.id == widget.jobId) {
-        match = job;
-        break;
-      }
-    }
-    if (match == null && _progress?.status == DownloadStatus.completed) return;
-    if (match?.status == DownloadStatus.completed ||
-        match?.status == DownloadStatus.failed ||
-        match?.status == DownloadStatus.canceled) {
-      _timer?.cancel();
-    }
     if (!mounted) return;
+    final match = widget.downloadService.progressFor(widget.jobId);
+    final transcriptBusy = match?.transcriptState == TranscriptState.queued ||
+        match?.transcriptState == TranscriptState.generating;
+    final finished = match?.status == DownloadStatus.completed ||
+        match?.status == DownloadStatus.failed ||
+        match?.status == DownloadStatus.canceled;
+    if (finished && !transcriptBusy) {
+      _timer?.cancel();
+      _timer = null;
+    }
     setState(() => _progress = match);
   }
 
   String get _title => _progress?.title ?? widget.videoTitle;
 
-  double get _fraction {
+  double get _fraction => _progress?.progress ?? 0;
+
+  bool get _indeterminate {
     final progress = _progress;
-    final total = progress?.totalBytes ?? 0;
-    final received = progress?.receivedBytes ?? 0;
-    if (total <= 0) return 0;
-    return (received / total).clamp(0, 1);
+    if (progress == null) return true;
+    if (_fraction > 0) return false;
+    return progress.status == DownloadStatus.queued ||
+        progress.status == DownloadStatus.downloading ||
+        progress.status == DownloadStatus.processing;
   }
 
-  bool get _indeterminate => _fraction == 0 &&
-      _progress?.status == DownloadStatus.downloading ||
-      _progress?.status == DownloadStatus.queued;
+  String get _percentText => '${_progress?.percent ?? 0}%';
 
-  String get _percentText =>
-      '${(_fraction * 100).clamp(0, 100).floor()}%';
-
-  String get _etaText {
+  String get _phaseLine {
     final progress = _progress;
-    if (progress == null) return '';
-    final status = progress.status;
-    if (status == DownloadStatus.paused) return 'Paused';
-    if (status == DownloadStatus.processing &&
-        progress.totalBytes == 100 &&
-        progress.speedBytesPerSecond == 0) {
-      return '${progress.receivedBytes.clamp(0, 99)}% · pulling + muxing on the server';
+    if (progress == null) return 'Preparing…';
+    switch (progress.status) {
+      case DownloadStatus.queued:
+        return 'Getting ready…';
+      case DownloadStatus.processing:
+        final pct = progress.serverProgress.clamp(0, 99).round();
+        return pct > 0
+            ? 'Server is downloading and muxing · $pct%'
+            : 'Preparing on the server…';
+      case DownloadStatus.paused:
+        return 'Paused';
+      case DownloadStatus.completed:
+        return 'Saved to Downloads';
+      case DownloadStatus.failed:
+        return progress.errorMessage ?? 'Something went wrong.';
+      case DownloadStatus.canceled:
+        return 'Download canceled';
+      case DownloadStatus.downloading:
+        final remaining = progress.remainingBytes;
+        final speed = progress.speedBytesPerSecond;
+        final total = progress.knownTotalBytes;
+        final totalLabel =
+            total > 0 ? '${formatFileSize(total)} total' : 'size unknown';
+        if (speed > 0 && remaining > 0) {
+          return '~${_fmtDuration((remaining / speed).ceil())} left · $totalLabel';
+        }
+        if (total > 0 && remaining > 0) {
+          return '${formatFileSize(remaining)} left · $totalLabel';
+        }
+        if (speed > 0) return '$totalLabel · ${formatSpeed(speed)}';
+        return 'Starting transfer…';
     }
-    final total = progress.totalBytes;
-    final received = progress.receivedBytes;
-    final speed = progress.speedBytesPerSecond;
-    final remaining = total - received;
-    if (speed > 0 && remaining > 0) {
-      final seconds = (remaining / speed).ceil();
-      return '${formatSpeed(speed)} · ~${_fmtDuration(seconds)} left';
-    }
-    if (total <= 0) {
-      return formatFileSize(received);
-    }
-    return '${formatFileSize(received)} of ${formatFileSize(total)}';
   }
 
   static String _fmtDuration(int seconds) {
@@ -118,23 +128,19 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
 
   String get _statusLabel {
     final progress = _progress;
-    if (progress?.status == DownloadStatus.processing &&
-        progress!.totalBytes == 100 &&
-        progress.speedBytesPerSecond == 0) {
-      return 'SERVER PROCESSING · ${progress.receivedBytes.clamp(0, 99)}%';
+    if (progress == null) return 'PREPARING';
+    if (progress.isServerProcessing) {
+      final pct = progress.serverProgress.clamp(0, 99).round();
+      return pct > 0 ? 'SERVER PROCESSING · $pct%' : 'SERVER PROCESSING';
     }
-    if (progress?.status == DownloadStatus.processing) {
-      return 'MUXING ON SERVER';
-    }
-    return switch (progress?.status) {
-        DownloadStatus.queued => 'QUEUED',
-        DownloadStatus.downloading => 'DOWNLOADING',
-        DownloadStatus.processing => 'PROCESSING',
-        DownloadStatus.paused => 'PAUSED',
-        DownloadStatus.completed => 'COMPLETE',
-        DownloadStatus.failed => 'FAILED',
-        DownloadStatus.canceled => 'CANCELED',
-        null => 'DOWNLOADING',
+    return switch (progress.status) {
+      DownloadStatus.queued => 'QUEUED',
+      DownloadStatus.downloading => 'DOWNLOADING',
+      DownloadStatus.processing => 'PROCESSING',
+      DownloadStatus.paused => 'PAUSED',
+      DownloadStatus.completed => 'COMPLETE',
+      DownloadStatus.failed => 'FAILED',
+      DownloadStatus.canceled => 'CANCELED',
     };
   }
 
@@ -172,9 +178,9 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
-                      'MP4 video · background download',
-                      style: TextStyle(
+                    Text(
+                      '${_progress?.isAudio == true ? 'Audio' : 'Video'} · background download',
+                      style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w500,
                         color: AppColors.textColorLight,
@@ -197,12 +203,15 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
                     const SizedBox(height: 8),
                     _detailsCard(),
                     const SizedBox(height: 12),
-                    _transcriptQueuedCard(),
+                    _transcriptCard(),
                     const SizedBox(height: 14),
-                    const Center(
+                    Center(
                       child: Text(
-                        AppStrings.leavePageCaption,
-                        style: TextStyle(
+                        completed
+                            ? 'Saved in ${AppStrings.settingsDefaultPath}.'
+                            : AppStrings.leavePageCaption,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
                           fontSize: 11.5,
                           color: AppColors.textMuted,
                           fontWeight: FontWeight.w500,
@@ -248,10 +257,15 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
 
   Widget _progressCard(bool completed, bool failed, bool paused) {
     final progress = _progress;
-    final total = progress?.totalBytes ?? 0;
+    final downloaded = progress?.downloadedBytes ?? 0;
+    final total = progress?.knownTotalBytes ?? 0;
+    final remaining = progress?.remainingBytes ?? 0;
+    final speed = progress?.speedBytesPerSecond ?? 0;
+    final serverProcessing = progress?.isServerProcessing ?? false;
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
       decoration: const BoxDecoration(
         color: AppColors.forest,
         borderRadius: BorderRadius.all(Radius.circular(22)),
@@ -312,49 +326,117 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
               valueColor: const AlwaysStoppedAnimation<Color>(AppColors.lime),
             ),
           ),
-          const SizedBox(height: 10),
-          failed
-              ? Text(
-                  progress?.errorMessage ?? 'Something went wrong.',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFFF3C0B8),
-                    fontWeight: FontWeight.w600,
-                    height: 1.4,
-                  ),
-                )
-              : Row(
-                  children: [
-                    Text(
-                      progress?.status == DownloadStatus.processing &&
-                              total == 100 &&
-                              (progress?.speedBytesPerSecond ?? 0) == 0
-                          ? 'Fetching + muxing on the server'
-                          : '${formatFileSize(progress?.receivedBytes ?? 0)} of '
-                            '${formatFileSize(total)}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFFCBD8CE),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      _etaText,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFFCBD8CE),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
+          const SizedBox(height: 14),
+          if (failed)
+            Text(
+              progress?.errorMessage ?? 'Something went wrong.',
+              style: const TextStyle(
+                fontSize: 12,
+                color: Color(0xFFF3C0B8),
+                fontWeight: FontWeight.w600,
+                height: 1.4,
+              ),
+            )
+          else ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _statColumn(
+                  'DOWNLOADED',
+                  downloaded > 0 ? formatFileSize(downloaded) : '—',
                 ),
+                _statDivider(),
+                _statColumn(
+                  'REMAINING',
+                  (total > 0 || completed)
+                      ? formatFileSize(remaining)
+                      : '—',
+                ),
+                _statDivider(),
+                _statColumn(
+                  'SPEED',
+                  (serverProcessing || completed)
+                      ? '—'
+                      : (speed > 0 ? formatSpeed(speed) : '—'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(
+                  paused
+                      ? Icons.pause_circle_outline_rounded
+                      : Icons.schedule_rounded,
+                  size: 14,
+                  color: const Color(0xFFCBD8CE),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _phaseLine,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFFCBD8CE),
+                      fontWeight: FontWeight.w600,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
 
+  Widget _statColumn(String label, String value) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 8.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.1,
+              color: Color(0x99FFFFFF),
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statDivider() {
+    return Container(
+      width: 1,
+      height: 30,
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      color: const Color(0x22FFFFFF),
+    );
+  }
+
   Widget _actionRow(bool paused, bool failed, bool completed) {
+    final status = _progress?.status;
+    final canceled = status == DownloadStatus.canceled;
     if (completed) {
       return SizedBox(
         width: double.infinity,
@@ -364,52 +446,59 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
         ),
       );
     }
-    if (failed) {
+    if (failed || canceled) {
       return SizedBox(
         width: double.infinity,
         child: OutlinedButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
+          child: Text(canceled ? 'Close' : 'Close'),
         ),
       );
     }
+
+    final canPause = status == DownloadStatus.downloading ||
+        status == DownloadStatus.paused;
+
     return Row(
       children: [
-        Expanded(
-          child: InkWell(
-            onTap: paused ? _resume : _pause,
-            borderRadius: BorderRadius.circular(999),
-            child: Container(
-              height: 52,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: paused ? AppColors.forest : AppColors.sage,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-                    size: 20,
-                    color: paused ? Colors.white : AppColors.forestDeep,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    paused ? 'Resume' : 'Pause',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
+        if (canPause) ...[
+          Expanded(
+            child: InkWell(
+              onTap: paused ? _resume : _pause,
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: paused ? AppColors.forest : AppColors.sage,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                      size: 20,
                       color: paused ? Colors.white : AppColors.forestDeep,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    Text(
+                      paused ? 'Resume' : 'Pause',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: paused ? Colors.white : AppColors.forestDeep,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(width: 12),
+          const SizedBox(width: 12),
+        ],
         Expanded(
+          flex: canPause ? 1 : 2,
           child: InkWell(
             onTap: _cancel,
             borderRadius: BorderRadius.circular(999),
@@ -420,13 +509,21 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
                 color: AppColors.white,
                 borderRadius: BorderRadius.all(Radius.circular(999)),
               ),
-              child: const Text(
-                'Cancel',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.forestDeep,
-                ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: const [
+                  Icon(Icons.close_rounded,
+                      size: 18, color: AppColors.redDanger),
+                  SizedBox(width: 6),
+                  Text(
+                    'Cancel',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.redDanger,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -435,17 +532,46 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
     );
   }
 
-  Future<void> _pause() => widget.downloadService.pauseDownload(widget.jobId);
+  Future<void> _pause() async {
+    await widget.downloadService.pauseDownload(widget.jobId);
+    _refresh();
+  }
 
-  Future<void> _resume() => widget.downloadService.resumeDownload(widget.jobId);
+  Future<void> _resume() async {
+    await widget.downloadService.resumeDownload(widget.jobId);
+    _ensureTimer();
+    _refresh();
+  }
 
   Future<void> _cancel() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cancel download?'),
+        content: const Text('The partially downloaded file will be discarded.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text(AppStrings.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.redDanger),
+            child: const Text('Cancel download'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
     await widget.downloadService.cancelDownload(widget.jobId);
     if (mounted) Navigator.pop(context);
   }
 
   Widget _detailsCard() {
-    final name = _fileNameOf(_progress?.title ?? widget.videoTitle);
+    final knownName = _progress?.fileName;
+    final name = knownName != null && knownName.isNotEmpty
+        ? knownName
+        : _fileNameOf(_progress?.title ?? widget.videoTitle);
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.white,
@@ -462,46 +588,161 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
           const Divider(height: 1, indent: 16, endIndent: 16),
           const _DetailsRow(
             label: AppStrings.connection,
-            value: 'Wi-Fi · ${AppStrings.backgroundDownload}',
+            value: AppStrings.backgroundDownload,
           ),
         ],
       ),
     );
   }
 
-  Widget _transcriptQueuedCard() {
+  Widget _transcriptCard() {
+    final progress = _progress;
+    final state = progress?.transcriptState ?? TranscriptState.none;
+    final completed = progress?.status == DownloadStatus.completed;
+    final canStart = completed && widget.video != null;
+
+    late final String title;
+    late final String body;
+    late final IconData icon;
+    late final Color iconColor;
+    late final Color iconBackground;
+
+    switch (state) {
+      case TranscriptState.queued:
+      case TranscriptState.generating:
+        title = AppStrings.transcribeAudio;
+        final pct = (progress!.transcriptProgress * 100).clamp(0, 100).round();
+        body = pct > 0
+            ? 'Whisper is listening · $pct%'
+            : 'Whisper is listening to the audio…';
+        icon = Icons.graphic_eq_rounded;
+        iconColor = AppColors.forest;
+        iconBackground = AppColors.sage;
+      case TranscriptState.ready:
+        title = AppStrings.transcriptReady;
+        body = 'Saved to Transcripts. Open the Transcripts tab to read or export it.';
+        icon = Icons.check_circle_rounded;
+        iconColor = AppColors.forest;
+        iconBackground = AppColors.sage;
+      case TranscriptState.failed:
+        title = 'Transcript failed';
+        body = progress?.transcriptError?.trim().isNotEmpty == true
+            ? progress!.transcriptError!.trim()
+            : 'The audio could not be transcribed. Try again.';
+        icon = Icons.error_outline_rounded;
+        iconColor = AppColors.redDanger;
+        iconBackground = const Color(0xFFFBE9E7);
+      case TranscriptState.none:
+        title = 'Transcript';
+        body = completed
+            ? 'Turn the audio into text with Whisper. It is saved separately from the video.'
+            : 'Available after the download finishes.';
+        icon = Icons.article_rounded;
+        iconColor = AppColors.forest;
+        iconBackground = AppColors.sage;
+    }
+
+    final busy = state == TranscriptState.queued ||
+        state == TranscriptState.generating;
+    final showAction = canStart &&
+        (state == TranscriptState.none || state == TranscriptState.failed);
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
-        color: AppColors.sage,
+        color: AppColors.white,
         borderRadius: BorderRadius.circular(18),
       ),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Transcript',
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.1,
-              color: AppColors.forestDeep,
-            ),
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: iconBackground,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, size: 18, color: iconColor),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.1,
+                    color: AppColors.forestDeep,
+                  ),
+                ),
+              ),
+            ],
           ),
-          SizedBox(height: 3),
+          const SizedBox(height: 8),
           Text(
-            'Save the video first, then generate a transcript from the download sheet or the Transcripts page.',
-            style: TextStyle(
+            body,
+            style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
               color: AppColors.forest,
               height: 1.4,
             ),
           ),
+          if (busy) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: progress!.transcriptProgress > 0
+                    ? progress.transcriptProgress
+                    : null,
+                minHeight: 4,
+                backgroundColor: AppColors.sageDeep,
+                valueColor:
+                    const AlwaysStoppedAnimation<Color>(AppColors.forest),
+              ),
+            ),
+          ],
+          if (showAction) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _startTranscript,
+                icon: const Icon(Icons.graphic_eq_rounded, size: 17),
+                label: Text(
+                  state == TranscriptState.failed
+                      ? 'Retry transcription'
+                      : 'Transcribe audio',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.forest,
+                  side: const BorderSide(color: AppColors.sageDeep),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  void _startTranscript() {
+    if (widget.video == null) return;
+    _ensureTimer();
+    unawaited(widget.downloadService.transcribeJob(widget.jobId));
+    setState(() {});
   }
 
   static String _fileNameOf(String title) {
