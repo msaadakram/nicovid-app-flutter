@@ -92,6 +92,10 @@ class DownloadService extends ChangeNotifier {
   /// keep showing the final 100% state and transcript status.
   DownloadProgress? progressFor(String jobId) => _jobs[jobId]?.progress;
 
+  /// The video behind a job, so a screen can offer an explicit transcription
+  /// after the save completes.
+  NicoVideoInfo? videoForJob(String jobId) => _jobs[jobId]?.request.video;
+
   /// True when a transcript for [videoId] already exists in the library.
   bool hasTranscript(String videoId) => _findTranscript(videoId) != null;
 

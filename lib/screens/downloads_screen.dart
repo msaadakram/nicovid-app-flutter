@@ -533,6 +533,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           jobId: job.id,
           downloadService: widget.downloadService,
           videoTitle: job.title,
+          video: widget.downloadService.videoForJob(job.id),
         ),
       ),
     );
