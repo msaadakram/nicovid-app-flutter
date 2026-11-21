@@ -48,7 +48,7 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
   NicoQuality get _quality {
     final usable = _usableQualities;
     if (usable.isEmpty) {
-      return const NicoQuality(id: 'best', label: 'Best Quality');
+      return NicoQuality(id: 'best', label: AppStrings.bestQuality);
     }
     return usable.firstWhere(
       (q) => q.id == _selectedId,
@@ -94,7 +94,7 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
     return [
       if (channel.isNotEmpty) channel,
       base,
-      'Public video',
+      AppStrings.publicVideo,
     ].join(' · ');
   }
 
@@ -115,8 +115,8 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
                   children: [
                     _foundCard(),
                     const SizedBox(height: 18),
-                    const Text(
-                      'What would you like to save?',
+                    Text(
+                      AppStrings.whatWouldYouLikeToSave,
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
@@ -127,12 +127,12 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
                     const SizedBox(height: 10),
                     _modeRow(),
                     const SizedBox(height: 18),
-                    const Text(
-                      'DOWNLOAD SETTINGS',
+                    Text(
+                      AppStrings.downloadSettingsLabel,
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 1.6,
+                        letterSpacing: AppStrings.labelLetterSpacing(1.6),
                         color: AppColors.textMuted,
                       ),
                     ),
@@ -148,10 +148,10 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
                     Center(
                       child: Text(
                         _mode == _SaveMode.video
-                            ? 'Video and transcript will be saved separately.'
+                            ? AppStrings.videoAndTranscriptSeparate
                             : _mode == _SaveMode.transcript
-                                ? 'Only the transcript is saved. No video download.'
-                                : 'Audio only. The original video is not saved.',
+                            ? AppStrings.onlyTranscriptSaved
+                            : AppStrings.audioOnlyNote,
                         style: const TextStyle(
                           fontSize: 11,
                           color: AppColors.textMuted,
@@ -178,9 +178,9 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
             onPressed: () => Navigator.pop(context),
             icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
           ),
-          const Expanded(
+          Expanded(
             child: Text(
-              'Download options',
+              AppStrings.downloadOptionsTitle,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 16.5,
@@ -208,11 +208,11 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'NICONICO / VIDEO FOUND',
-            style: const TextStyle(
+            AppStrings.niconicoVideoFound,
+            style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w800,
-              letterSpacing: 1.5,
+              letterSpacing: AppStrings.labelLetterSpacing(1.5),
               color: AppColors.forest,
             ),
           ),
@@ -264,7 +264,7 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
         const SizedBox(width: 10),
         _ModeTile(
           icon: Icons.article_rounded,
-          label: 'Transcript',
+          label: AppStrings.ctrlTranscripts,
           selected: _mode == _SaveMode.transcript,
           onTap: () => setState(() => _mode = _SaveMode.transcript),
         ),
@@ -277,13 +277,16 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
     return _SettingsCard(
       children: [
         _SettingsRow(
-          title: 'Video quality',
-          subtitle: 'MP4 · ${_qualityMeta(q)} · ${estimateQualitySize(q, widget.video.durationSeconds)}',
-          trailing: const Icon(Icons.keyboard_arrow_down_rounded,
-              color: AppColors.forest, size: 22),
+          title: AppStrings.videoQuality,
+          subtitle:
+              'MP4 · ${_qualityMeta(q)} · ${estimateQualitySize(q, widget.video.durationSeconds)}',
+          trailing: const Icon(
+            Icons.keyboard_arrow_down_rounded,
+            color: AppColors.forest,
+            size: 22,
+          ),
           onTap: _pickQuality,
         ),
-
       ],
     );
   }
@@ -311,13 +314,15 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
         _SettingsCard(
           children: [
             _SettingsRow(
-              title: 'Audio quality',
+              title: AppStrings.audioQuality,
               subtitle: '$_audioQuality kbps · ${_formatLabel(_audioQuality)}',
-              trailing: const Icon(Icons.keyboard_arrow_down_rounded,
-                  color: AppColors.forest, size: 22),
+              trailing: const Icon(
+                Icons.keyboard_arrow_down_rounded,
+                color: AppColors.forest,
+                size: 22,
+              ),
               onTap: _pickAudioQuality,
             ),
-
           ],
         ),
       ],
@@ -327,15 +332,15 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
   String _formatLabel(String quality) {
     switch (quality) {
       case '128':
-        return '96–128 kbps · Low';
+        return '96–128 kbps · ${AppStrings.qualityLow}';
       case '192':
-        return '192 kbps · Recommended';
+        return '192 kbps · ${AppStrings.qualityRecommended}';
       case '256':
-        return '256 kbps · High';
+        return '256 kbps · ${AppStrings.qualityHigh}';
       case '320':
-        return '320 kbps · Best';
+        return '320 kbps · ${AppStrings.qualityBest}';
       default:
-        return '192 kbps · Recommended';
+        return '192 kbps · ${AppStrings.qualityRecommended}';
     }
   }
 
@@ -360,15 +365,19 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            const Text('Audio bitrate',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            Text(
+              AppStrings.audioBitrate,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 8),
             for (final q in options)
               ListTile(
                 title: Text('$q kbps'),
                 trailing: q == _audioQuality
-                    ? const Icon(Icons.check_circle_rounded,
-                        color: AppColors.forest)
+                    ? const Icon(
+                        Icons.check_circle_rounded,
+                        color: AppColors.forest,
+                      )
                     : null,
                 onTap: () => Navigator.pop(context, q),
               ),
@@ -382,26 +391,34 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
     await widget.preferences.setAudioQuality(selected);
   }
 
-
   Widget _transcriptSettings() {
     final language = widget.preferences.transcriptLanguage;
     return _SettingsCard(
       children: [
         _SettingsRow(
-          title: 'Source language',
-          subtitle: language == 'en' ? 'English' : 'Japanese',
-          trailing: const Icon(Icons.keyboard_arrow_down_rounded,
-              color: AppColors.forest, size: 22),
+          title: AppStrings.sourceLanguage,
+          subtitle: language == 'en'
+              ? AppStrings.languageEnglish
+              : AppStrings.languageJapanese,
+          trailing: const Icon(
+            Icons.keyboard_arrow_down_rounded,
+            color: AppColors.forest,
+            size: 22,
+          ),
           onTap: _pickTranscriptLanguage,
         ),
-        const _SettingsRow(
-          title: 'Export format',
-          subtitle: 'TXT · plain text',
-          trailing: Icon(Icons.check_rounded, color: AppColors.forest, size: 22),
+        _SettingsRow(
+          title: AppStrings.exportFormat,
+          subtitle: AppStrings.exportFormatPlainText,
+          trailing: Icon(
+            Icons.check_rounded,
+            color: AppColors.forest,
+            size: 22,
+          ),
         ),
-        const _SettingsRow(
-          title: 'AI-generated, in the original language.',
-          subtitle: 'Review names and captions before sharing.',
+        _SettingsRow(
+          title: AppStrings.aiOriginalLanguage,
+          subtitle: AppStrings.reviewBeforeSharing,
         ),
       ],
     );
@@ -427,20 +444,22 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
-              'Spoken language',
+            Text(
+              AppStrings.spokenLanguage,
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
-            for (final entry in const [
-              ('ja', 'Japanese'),
-              ('en', 'English'),
+            for (final entry in [
+              ('ja', AppStrings.languageJapanese),
+              ('en', AppStrings.languageEnglish),
             ])
               ListTile(
                 title: Text(entry.$2),
                 trailing: entry.$1 == widget.preferences.transcriptLanguage
-                    ? const Icon(Icons.check_circle_rounded,
-                        color: AppColors.forest)
+                    ? const Icon(
+                        Icons.check_circle_rounded,
+                        color: AppColors.forest,
+                      )
                     : null,
                 onTap: () => Navigator.pop(context, entry.$1),
               ),
@@ -459,8 +478,8 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(
         children: [
-          const Text(
-            'Save to',
+          Text(
+            AppStrings.saveTo,
             style: TextStyle(
               fontSize: 13,
               color: AppColors.textColorLight,
@@ -482,8 +501,11 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
             ),
           ),
           const Spacer(),
-          const Icon(Icons.lock_outline_rounded,
-              color: AppColors.textMuted, size: 16),
+          const Icon(
+            Icons.lock_outline_rounded,
+            color: AppColors.textMuted,
+            size: 16,
+          ),
         ],
       ),
     );
@@ -496,7 +518,7 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
         ? estimateQualitySize(
             NicoQuality(
               id: 'audio',
-              label: 'Audio',
+              label: AppStrings.typeAudio,
               videoBitrate: 0,
               audioBitrate: int.tryParse(_audioQuality) ?? 192000,
             ),
@@ -504,10 +526,10 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
           )
         : estimateQualitySize(_quality, duration);
     final label = isTranscript
-        ? 'Generate transcript'
+        ? AppStrings.generateTranscript
         : _mode == _SaveMode.audio
-            ? 'Download audio · $size'
-            : 'Download · $size';
+        ? AppStrings.downloadAudioWithSize(size)
+        : AppStrings.downloadWithSize(size);
     return InkWell(
       onTap: _onCta,
       borderRadius: BorderRadius.circular(999),
@@ -552,7 +574,10 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
         ? _usableQualities.firstWhere(
             (q) => q.id == _selectedId,
             orElse: () => _usableQualities.isEmpty
-                ? const NicoQuality(id: 'audio', label: 'Audio 192 kbps')
+                ? NicoQuality(
+                    id: 'audio',
+                    label: '${AppStrings.typeAudio} 192 kbps',
+                  )
                 : _usableQualities.first,
           )
         : _quality;
@@ -560,7 +585,9 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
       context,
       DownloadSelection(
         quality: quality,
-        type: _mode == _SaveMode.audio ? DownloadType.audio : DownloadType.video,
+        type: _mode == _SaveMode.audio
+            ? DownloadType.audio
+            : DownloadType.video,
       ),
     );
   }
@@ -596,8 +623,10 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
                   ),
                 ),
                 trailing: q.id == _selectedId
-                    ? const Icon(Icons.check_circle_rounded,
-                        color: AppColors.forest)
+                    ? const Icon(
+                        Icons.check_circle_rounded,
+                        color: AppColors.forest,
+                      )
                     : null,
                 onTap: () => Navigator.pop(context, q),
               ),

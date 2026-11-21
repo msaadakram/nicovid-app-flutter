@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'core/app_strings.dart';
 import 'core/app_theme.dart';
 import 'screens/home_shell.dart';
+import 'screens/language_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/download_service.dart';
 import 'services/niconico_service.dart';
 import 'services/preferences_service.dart';
 
-class NicoVidApp extends StatelessWidget {
+class NicoVidApp extends StatefulWidget {
   const NicoVidApp({
     super.key,
     required this.preferences,
@@ -21,11 +24,65 @@ class NicoVidApp extends StatelessWidget {
   final DownloadService downloadService;
 
   @override
+  State<NicoVidApp> createState() => _NicoVidAppState();
+}
+
+class _NicoVidAppState extends State<NicoVidApp> {
+  late AppLanguage _language;
+  late bool _chosen;
+
+  /// True once the app has booted past the splash (or past the first-launch
+  /// language picker) so a language change returns straight to the home tab.
+  bool _booted = false;
+
+  /// A Niconico link received before the first-launch language choice. It is
+  /// handed to the home screen once the user picks a language.
+  String? _pendingInitialUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _language = widget.preferences.appLanguage;
+    _chosen = widget.preferences.hasChosenLanguage;
+    AppStrings.language = _language;
+    widget.preferences.addListener(_onPreferencesChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.preferences.removeListener(_onPreferencesChanged);
+    super.dispose();
+  }
+
+  void _onPreferencesChanged() {
+    final language = widget.preferences.appLanguage;
+    final chosen = widget.preferences.hasChosenLanguage;
+    if (language == _language && chosen == _chosen) return;
+    setState(() {
+      _language = language;
+      _chosen = chosen;
+      _booted = true;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    // Every screen reads its copy from AppStrings, so keep the active
+    // language in sync before building the tree.
+    AppStrings.language = _language;
+
     return MaterialApp(
+      key: ValueKey<String>('nicovid-${_language.code}-$_booted'),
       title: 'NicoVid',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
+      locale: _language.locale,
+      supportedLocales: const [Locale('en'), Locale('ja')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       builder: (context, child) {
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: const SystemUiOverlayStyle(
@@ -39,23 +96,46 @@ class NicoVidApp extends StatelessWidget {
       },
       onGenerateRoute: (settings) {
         final name = settings.name ?? '/';
-        if (isNiconicoLink(name)) {
+
+        // The language choice always comes first, even when the app was opened
+        // from a Niconico link. Keep that link for the home screen afterwards.
+        if (!_chosen) {
+          if (isNiconicoLink(name)) _pendingInitialUrl = name;
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => LanguageScreen(preferences: widget.preferences),
+          );
+        }
+
+        final initialUrl = isNiconicoLink(name) ? name : _pendingInitialUrl;
+        if (initialUrl != null) {
+          _pendingInitialUrl = null;
           return MaterialPageRoute<void>(
             settings: settings,
             builder: (_) => HomeShell(
-              preferences: preferences,
-              niconicoService: niconicoService,
-              downloadService: downloadService,
-              initialUrl: name,
+              preferences: widget.preferences,
+              niconicoService: widget.niconicoService,
+              downloadService: widget.downloadService,
+              initialUrl: initialUrl,
+            ),
+          );
+        }
+        if (_booted) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => HomeShell(
+              preferences: widget.preferences,
+              niconicoService: widget.niconicoService,
+              downloadService: widget.downloadService,
             ),
           );
         }
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => SplashScreen(
-            preferences: preferences,
-            niconicoService: niconicoService,
-            downloadService: downloadService,
+            preferences: widget.preferences,
+            niconicoService: widget.niconicoService,
+            downloadService: widget.downloadService,
           ),
         );
       },

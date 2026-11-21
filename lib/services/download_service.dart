@@ -16,6 +16,7 @@ import '../models/nico_video.dart';
 import 'backend_niconico_service.dart';
 import 'preferences_service.dart';
 import '../models/transcript.dart';
+import '../core/app_strings.dart';
 import 'transcript_service.dart';
 
 typedef DownloadProgressCallback = void Function(DownloadProgress progress);
@@ -24,10 +25,7 @@ enum DownloadType { video, audio }
 
 /// A quality plus the kind of media the user picked in the download sheet.
 class DownloadSelection {
-  const DownloadSelection({
-    required this.quality,
-    required this.type,
-  });
+  const DownloadSelection({required this.quality, required this.type});
 
   final NicoQuality quality;
   final DownloadType type;
@@ -61,9 +59,9 @@ class DownloadService extends ChangeNotifier {
     String? baseDirectory,
     this.preferences,
     BackendNiconicoService? backendService,
-  })  : _dio = dio ?? Dio(),
-        _baseDirectoryOverride = baseDirectory,
-        _backend = backendService ?? BackendNiconicoService();
+  }) : _dio = dio ?? Dio(),
+       _baseDirectoryOverride = baseDirectory,
+       _backend = backendService ?? BackendNiconicoService();
 
   final Dio _dio;
   final String? _baseDirectoryOverride;
@@ -76,10 +74,12 @@ class DownloadService extends ChangeNotifier {
 
   List<DownloadProgress> get activeDownloads {
     final jobs = _jobs.values
-        .where((job) =>
-            job.progress.status != DownloadStatus.completed &&
-            job.progress.status != DownloadStatus.failed &&
-            job.progress.status != DownloadStatus.canceled)
+        .where(
+          (job) =>
+              job.progress.status != DownloadStatus.completed &&
+              job.progress.status != DownloadStatus.failed &&
+              job.progress.status != DownloadStatus.canceled,
+        )
         .toList();
     jobs.sort((a, b) => b.startedAt.compareTo(a.startedAt));
     return jobs.map((job) => job.progress).toList();
@@ -132,8 +132,9 @@ class DownloadService extends ChangeNotifier {
       id: id,
       request: DownloadRequest(
         video: video,
-        quality: video.bestQuality ??
-            const NicoQuality(id: 'thumb', label: 'Thumbnail'),
+        quality:
+            video.bestQuality ??
+            NicoQuality(id: 'thumb', label: AppStrings.thumbnailLabel),
       ),
       progress: DownloadProgress(
         id: id,
@@ -163,9 +164,14 @@ class DownloadService extends ChangeNotifier {
       await Directory(directory).create(recursive: true);
     }
 
-    final base = buildFileName(video.title, video.id, 'transcript')
-        .replaceAll(RegExp(r'\.mp4$'), '');
-    final extension = transcript.extension.isEmpty ? 'txt' : transcript.extension;
+    final base = buildFileName(
+      video.title,
+      video.id,
+      'transcript',
+    ).replaceAll(RegExp(r'\.mp4$'), '');
+    final extension = transcript.extension.isEmpty
+        ? 'txt'
+        : transcript.extension;
     final outputPath = '$directory/$base.$extension';
 
     await File(outputPath).writeAsString(
@@ -196,15 +202,19 @@ class DownloadService extends ChangeNotifier {
   Future<DownloadItem> saveTranscriptText(
     NicoVideoInfo video,
     String text, {
-    String qualityLabel = 'Transcript',
+    String? qualityLabel,
     String extension = 'txt',
   }) async {
+    final label = qualityLabel ?? AppStrings.transcriptQualityLabel;
     final directory = '${await _baseDirectory()}/transcripts';
     if (!await Directory(directory).exists()) {
       await Directory(directory).create(recursive: true);
     }
-    final base = buildFileName(video.title, video.id, 'transcript')
-        .replaceAll(RegExp(r'\.mp4$'), '');
+    final base = buildFileName(
+      video.title,
+      video.id,
+      'transcript',
+    ).replaceAll(RegExp(r'\.mp4$'), '');
     final outputPath = '$directory/$base.${extension.toLowerCase()}';
     await File(outputPath).writeAsString(text, flush: true);
     final file = File(outputPath);
@@ -218,7 +228,7 @@ class DownloadService extends ChangeNotifier {
       durationSeconds: video.durationSeconds,
       sourceUrl: video.sourceUrl,
       videoId: video.id,
-      qualityLabel: qualityLabel,
+      qualityLabel: label,
     );
     _history.insert(0, item);
     await _persistHistory();
@@ -236,7 +246,7 @@ class DownloadService extends ChangeNotifier {
       job,
       job.progress.copyWith(
         status: DownloadStatus.canceled,
-        errorMessage: 'Download canceled',
+        errorMessage: AppStrings.downloadCanceled,
       ),
     );
   }
@@ -248,10 +258,7 @@ class DownloadService extends ChangeNotifier {
     job.pauseRequested = true;
     job.cancelToken?.cancel('paused by user');
     await job.ffmpegSession?.cancel();
-    _update(
-      job,
-      job.progress.copyWith(status: DownloadStatus.paused),
-    );
+    _update(job, job.progress.copyWith(status: DownloadStatus.paused));
   }
 
   Future<void> resumeDownload(String jobId) async {
@@ -260,10 +267,7 @@ class DownloadService extends ChangeNotifier {
     if (job.progress.status != DownloadStatus.paused) return;
     job.pauseRequested = false;
     job.cancelRequested = false;
-    _update(
-      job,
-      job.progress.copyWith(status: DownloadStatus.downloading),
-    );
+    _update(job, job.progress.copyWith(status: DownloadStatus.downloading));
     unawaited(_run(job));
   }
 
@@ -300,10 +304,11 @@ class DownloadService extends ChangeNotifier {
   Future<void> renameFile(DownloadItem item, String newName) async {
     final source = File(item.filePath);
     if (!await source.exists()) {
-      throw Exception('File not found');
+      throw Exception(AppStrings.fileNotFound);
     }
     final sanitized = sanitizeFileName(newName);
-    final targetPath = '${_directoryOf(item.filePath)}/$sanitized${_extensionOf(item.filePath)}';
+    final targetPath =
+        '${_directoryOf(item.filePath)}/$sanitized${_extensionOf(item.filePath)}';
     final target = File(targetPath);
     if (await target.exists()) {
       await target.delete();
@@ -330,11 +335,11 @@ class DownloadService extends ChangeNotifier {
 
   Future<DownloadItem> extractAudio(DownloadItem videoItem) async {
     if (videoItem.type != MediaType.video) {
-      throw Exception('Only video files can be converted to MP3');
+      throw Exception(AppStrings.onlyVideoToMp3);
     }
     final source = File(videoItem.filePath);
     if (!await source.exists()) {
-      throw Exception('Video file is missing');
+      throw Exception(AppStrings.videoFileMissing);
     }
     final outputPath =
         '${_directoryOf(videoItem.filePath)}/${_baseNameOf(videoItem.filePath)}_audio.mp3';
@@ -372,12 +377,12 @@ class DownloadService extends ChangeNotifier {
   Future<String> saveToGallery(DownloadItem item) async {
     final file = File(item.filePath);
     if (!await file.exists()) {
-      throw Exception('File is missing');
+      throw Exception(AppStrings.fileMissing);
     }
     if (!await Gal.hasAccess(toAlbum: true)) {
       final granted = await Gal.requestAccess(toAlbum: true);
       if (!granted) {
-        throw Exception('Gallery permission denied');
+        throw Exception(AppStrings.galleryPermissionDenied);
       }
     }
     switch (item.type) {
@@ -386,13 +391,9 @@ class DownloadService extends ChangeNotifier {
       case MediaType.image:
         await Gal.putImage(item.filePath, album: 'NicoVid');
       case MediaType.audio:
-        throw UnsupportedError(
-          'MP3 files cannot be exported to the gallery on Android',
-        );
+        throw Exception(AppStrings.mp3GalleryUnsupported);
       case MediaType.subtitle:
-        throw UnsupportedError(
-          'Transcript files cannot be exported to the gallery',
-        );
+        throw Exception(AppStrings.transcriptGalleryUnsupported);
     }
     return item.filePath;
   }
@@ -407,8 +408,11 @@ class DownloadService extends ChangeNotifier {
       final decoded = jsonDecode(raw) as List<dynamic>;
       _history
         ..clear()
-        ..addAll(decoded.map((entry) =>
-            DownloadItem.fromJson(entry as Map<String, dynamic>)));
+        ..addAll(
+          decoded.map(
+            (entry) => DownloadItem.fromJson(entry as Map<String, dynamic>),
+          ),
+        );
     } catch (_) {
       _history.clear();
     }
@@ -441,7 +445,10 @@ class DownloadService extends ChangeNotifier {
       final outputPath = '$directory/$fileName';
       job.outputPath = outputPath;
       job.partFile = File('$outputPath.part');
-      _update(job, job.progress.copyWith(fileName: _fileNameWithExtension(outputPath)));
+      _update(
+        job,
+        job.progress.copyWith(fileName: _fileNameWithExtension(outputPath)),
+      );
 
       final url = request.quality.videoUrl;
       final audioUrl = request.quality.audioUrl;
@@ -453,7 +460,7 @@ class DownloadService extends ChangeNotifier {
         await _runAudioOnly(job, audioUrl, audioPath);
         final audioFile = File(audioPath);
         if (!await audioFile.exists() || await audioFile.length() == 0) {
-          throw Exception('The audio file is empty');
+          throw Exception(AppStrings.audioFileEmpty);
         }
         final audioSize = await audioFile.length();
         final item = DownloadItem(
@@ -482,7 +489,7 @@ class DownloadService extends ChangeNotifier {
       }
 
       if (url == null || url.isEmpty) {
-        throw Exception('No stream is available for this quality');
+        throw Exception(AppStrings.noStreamForQuality);
       }
 
       if (_isPlaylist(url)) {
@@ -493,7 +500,7 @@ class DownloadService extends ChangeNotifier {
 
       final output = File(outputPath);
       if (!await output.exists() || await output.length() == 0) {
-        throw Exception('The downloaded file is empty');
+        throw Exception(AppStrings.downloadedFileEmpty);
       }
       final size = await output.length();
 
@@ -560,7 +567,6 @@ class DownloadService extends ChangeNotifier {
     }
   }
 
-
   /// Downloads via the backend job queue (api.downforge.me) and streams the
   /// finished file back to this device. The server downloads, muxes and
   /// serves the file with HTTP Range support; files auto-expire on the
@@ -584,11 +590,14 @@ class DownloadService extends ChangeNotifier {
     final partFile = File('$outputPath.part');
     job.outputPath = outputPath;
     job.partFile = partFile;
-    _update(job, job.progress.copyWith(fileName: _fileNameWithExtension(outputPath)));
+    _update(
+      job,
+      job.progress.copyWith(fileName: _fileNameWithExtension(outputPath)),
+    );
 
     final url = request.video.sourceUrl;
     if (url.trim().isEmpty) {
-      throw Exception('No source URL for the backend job');
+      throw Exception(AppStrings.noSourceUrlForJob);
     }
 
     void onBackendProgress(BackendJob status) {
@@ -628,8 +637,7 @@ class DownloadService extends ChangeNotifier {
       backendJobId = await service.startAudioDownload(
         url,
         format: preferences?.audioFormat ?? 'mp3',
-        quality:
-            int.tryParse(preferences?.audioQuality ?? '192') ?? 192,
+        quality: int.tryParse(preferences?.audioQuality ?? '192') ?? 192,
       );
     } else {
       backendJobId = await service.startVideoDownload(
@@ -646,7 +654,7 @@ class DownloadService extends ChangeNotifier {
 
     final downloadPath = result.downloadUrl;
     if (downloadPath == null || downloadPath.isEmpty) {
-      throw Exception('The server did not return a download link');
+      throw Exception(AppStrings.noDownloadLinkReturned);
     }
 
     final expectedSize = result.sizeBytes > 0 ? result.sizeBytes : 0;
@@ -678,8 +686,8 @@ class DownloadService extends ChangeNotifier {
             totalBytes: total > 0
                 ? total
                 : (expectedSize > 0
-                    ? expectedSize
-                    : (received > 0 ? received : 1)),
+                      ? expectedSize
+                      : (received > 0 ? received : 1)),
             speedBytesPerSecond: speed,
           ),
         );
@@ -700,7 +708,7 @@ class DownloadService extends ChangeNotifier {
       await partFile.rename(output.path);
     }
     if (!await output.exists() || await output.length() == 0) {
-      throw Exception('The downloaded file is empty');
+      throw Exception(AppStrings.downloadedFileEmpty);
     }
     final size = await output.length();
 
@@ -720,8 +728,9 @@ class DownloadService extends ChangeNotifier {
       durationSeconds: request.video.durationSeconds,
       sourceUrl: request.video.sourceUrl,
       videoId: request.video.id,
-      qualityLabel:
-          request.type == DownloadType.audio ? 'MP3' : request.quality.label,
+      qualityLabel: request.type == DownloadType.audio
+          ? 'MP3'
+          : request.quality.label,
     );
     _history.insert(0, item);
     await _persistHistory();
@@ -739,7 +748,7 @@ class DownloadService extends ChangeNotifier {
     final video = job.request.video;
     final url = video.thumbnailUrl;
     if (url.isEmpty) {
-      throw Exception('No thumbnail is available for this video');
+      throw Exception(AppStrings.noThumbnailAvailable);
     }
 
     final directory = '${await _baseDirectory()}/thumbnails';
@@ -753,21 +762,23 @@ class DownloadService extends ChangeNotifier {
         responseType: ResponseType.bytes,
         headers: const <String, String>{
           'Referer': 'https://www.nicovideo.jp/',
-          'User-Agent':
-              'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
+          'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
         },
       ),
     );
 
     final bytes = response.data ?? const <int>[];
     if (bytes.isEmpty) {
-      throw Exception('The thumbnail is empty');
+      throw Exception(AppStrings.thumbnailEmpty);
     }
 
     final contentType = response.headers.value(Headers.contentTypeHeader) ?? '';
     final extension = _extensionForContentType(contentType);
-    final base = buildFileName(video.title, video.id, 'thumb')
-        .replaceAll(RegExp(r'\.mp4$'), '');
+    final base = buildFileName(
+      video.title,
+      video.id,
+      'thumb',
+    ).replaceAll(RegExp(r'\.mp4$'), '');
     final outputPath = '$directory/$base.$extension';
 
     final file = File(outputPath);
@@ -776,7 +787,7 @@ class DownloadService extends ChangeNotifier {
 
     final item = DownloadItem(
       id: 'image_${DateTime.now().microsecondsSinceEpoch}',
-      title: '${_baseNameOf(outputPath)} (Thumbnail)',
+      title: '${_baseNameOf(outputPath)} (${AppStrings.thumbnailLabel})',
       filePath: outputPath,
       type: MediaType.image,
       sizeBytes: size,
@@ -813,7 +824,8 @@ class DownloadService extends ChangeNotifier {
       ),
     );
 
-    final header = 'Referer: https://www.nicovideo.jp/\r\n'
+    final header =
+        'Referer: https://www.nicovideo.jp/\r\n'
         'User-Agent: Mozilla/5.0\r\n';
 
     if (_isPlaylist(audioUrl)) {
@@ -886,8 +898,7 @@ class DownloadService extends ChangeNotifier {
 
     final headers = <String, dynamic>{
       'Referer': 'https://www.nicovideo.jp/',
-      'User-Agent':
-          'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
+      'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36',
     };
     if (existing > 0) {
       headers['Range'] = 'bytes=$existing-';
@@ -905,9 +916,10 @@ class DownloadService extends ChangeNotifier {
 
     final body = response.data;
     if (body == null) {
-      throw Exception('The server returned an empty response');
+      throw Exception(AppStrings.serverEmptyResponse);
     }
-    final contentLength = int.tryParse(
+    final contentLength =
+        int.tryParse(
           response.headers.value(Headers.contentLengthHeader) ?? '',
         ) ??
         0;
@@ -962,7 +974,8 @@ class DownloadService extends ChangeNotifier {
       ),
     );
     final audioUrl = job.request.quality.audioUrl;
-    final header = 'Referer: https://www.nicovideo.jp/\r\n'
+    final header =
+        'Referer: https://www.nicovideo.jp/\r\n'
         'User-Agent: Mozilla/5.0\r\n';
 
     final arguments = <String>[];
@@ -1097,18 +1110,10 @@ class DownloadService extends ChangeNotifier {
     try {
       final item = await _transcribeVideo(
         video,
-        onProgress: (value) => _setTranscript(
-          job,
-          TranscriptState.generating,
-          progress: value,
-        ),
+        onProgress: (value) =>
+            _setTranscript(job, TranscriptState.generating, progress: value),
       );
-      _setTranscript(
-        job,
-        TranscriptState.ready,
-        progress: 1,
-        itemId: item.id,
-      );
+      _setTranscript(job, TranscriptState.ready, progress: 1, itemId: item.id);
     } catch (error) {
       _setTranscript(
         job,
@@ -1151,17 +1156,17 @@ class DownloadService extends ChangeNotifier {
       );
       final result = await _backend.waitForJob(
         jobId,
-        onProgress: (status) => onProgress
-            ?.call((status.progress / 100).clamp(0.0, 1.0)),
+        onProgress: (status) =>
+            onProgress?.call((status.progress / 100).clamp(0.0, 1.0)),
       );
       final text = result.transcript?.trim() ?? '';
       if (text.isEmpty) {
-        throw Exception('The server returned an empty transcript');
+        throw Exception(AppStrings.serverEmptyTranscript);
       }
       return await saveTranscriptText(
         video,
         text,
-        qualityLabel: 'Transcript (Whisper)',
+        qualityLabel: AppStrings.transcriptWhisperLabel,
       );
     } catch (error) {
       throw Exception(_transcriptError(error));
@@ -1169,9 +1174,8 @@ class DownloadService extends ChangeNotifier {
   }
 
   static String _transcriptError(Object? error) {
-    final raw = error?.toString().replaceFirst('Exception: ', '').trim() ?? '';
-    if (raw.isEmpty) return 'Could not generate the transcript.';
-    return raw;
+    if (error is BackendException) return error.message;
+    return AppStrings.couldNotGenerateTranscript;
   }
 
   Future<void> _persistHistory() async {
@@ -1206,25 +1210,25 @@ class DownloadService extends ChangeNotifier {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
-        return 'The connection timed out';
+        return AppStrings.connectionTimedOut;
       case DioExceptionType.badResponse:
-        return 'Server error (${error.response?.statusCode ?? 'unknown'})';
+        return AppStrings.serverError(error.response?.statusCode);
       case DioExceptionType.cancel:
-        return 'Download canceled';
+        return AppStrings.downloadCanceled;
       default:
-        return 'Network error while downloading';
+        return AppStrings.networkErrorDownloading;
     }
   }
 
   static String _lastLogLine(String? logs) {
-    if (logs == null || logs.trim().isEmpty) return 'Processing failed';
+    if (logs == null || logs.trim().isEmpty) return AppStrings.processingFailed;
     final lines = logs
         .split('\n')
         .map((line) => line.trim())
         .where((line) => line.isNotEmpty)
         .toList();
-    if (lines.isEmpty) return 'Processing failed';
-    return lines.last;
+    if (lines.isEmpty) return AppStrings.processingFailed;
+    return AppStrings.processingFailed;
   }
 
   static String _escape(String path) => path.replaceAll("'", r"'\''");
@@ -1267,8 +1271,7 @@ class _DownloadJob {
     final now = DateTime.now().millisecondsSinceEpoch;
     _samples.add(_SpeedSample(now, bytesNow));
     // keep ~3 seconds of history
-    while (_samples.length > 2 &&
-        now - _samples.first.timeMillis > 3000) {
+    while (_samples.length > 2 && now - _samples.first.timeMillis > 3000) {
       _samples.removeAt(0);
     }
     final first = _samples.first;

@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../core/app_colors.dart';
+import '../core/app_strings.dart';
 import '../models/nico_video.dart';
 
 class MediaPreviewCard extends StatelessWidget {
@@ -147,7 +148,7 @@ class MediaPreviewCard extends StatelessWidget {
                   [
                     if (video.channelName.isNotEmpty) video.channelName,
                     _formatDuration(video.durationSeconds),
-                    '${video.viewCount} views',
+                    AppStrings.views(video.viewCount),
                   ].join(' · '),
                   style: const TextStyle(
                     fontSize: 12,
@@ -161,7 +162,7 @@ class MediaPreviewCard extends StatelessWidget {
                   child: ElevatedButton.icon(
                     onPressed: onDownload,
                     icon: const Icon(Icons.download_rounded, size: 18),
-                    label: const Text('Download'),
+                    label:  Text(AppStrings.download),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.colorPrimary,
                       foregroundColor: Colors.white,
@@ -177,19 +178,19 @@ class MediaPreviewCard extends StatelessWidget {
                   children: [
                     _QuickAction(
                       icon: Icons.graphic_eq_rounded,
-                      label: 'Audio',
+                      label: AppStrings.typeAudio,
                       onTap: onAudio,
                     ),
                     const SizedBox(width: 8),
                     _QuickAction(
                       icon: Icons.image_rounded,
-                      label: 'Thumbnail',
+                      label: AppStrings.thumbnailLabel,
                       onTap: onThumbnail,
                     ),
                     const SizedBox(width: 8),
                     _QuickAction(
                       icon: Icons.article_rounded,
-                      label: 'Transcript',
+                      label: AppStrings.typeTranscript,
                       onTap: onTranscript,
                     ),
                   ],

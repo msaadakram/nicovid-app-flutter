@@ -78,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final text = data?.text?.trim() ?? '';
     if (text.isEmpty) {
-      _toast('Clipboard is empty');
+      _toast(AppStrings.clipboardEmpty);
       return;
     }
     _urlController.text = text;
@@ -96,7 +96,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _parseAndPreview() async {
     final input = _urlController.text.trim();
     if (input.isEmpty) {
-      _toast('Paste a Niconico link first');
+      _toast(AppStrings.pasteLinkFirst);
       return;
     }
 
@@ -154,8 +154,7 @@ class _HomeScreenState extends State<HomeScreen> {
         context,
         MaterialPageRoute<void>(
           builder: (_) => VideoUnavailableScreen(
-            message: "We couldn't load this video right now. "
-                'Check the link and your connection, then try again.',
+            message: AppStrings.loadVideoError,
             onTryAgain: _parseAndPreview,
           ),
         ),
@@ -225,7 +224,7 @@ class _HomeScreenState extends State<HomeScreen> {
         quality.isBackendResolved;
     if (!hasStream) {
       _toast(widget.niconicoService.lastResolveError ??
-          'No stream URL was returned — try again on another network.');
+          AppStrings.noStreamReturned);
       return;
     }
     final request = DownloadRequest(
@@ -252,7 +251,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _startDownload(NicoVideoInfo video, List<NicoQuality> qualities) async {
     final quality = _pickQuality(qualities);
     if (quality == null) {
-      _toast('No downloadable stream found for this video');
+      _toast(AppStrings.noDownloadableStream);
       return;
     }
     await _startSelection(
@@ -265,7 +264,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final video = _video;
     if (video == null) return;
     if (video.thumbnailUrl.isEmpty) {
-      _toast('This video has no thumbnail');
+      _toast(AppStrings.noThumbnail);
       return;
     }
     final jobId = await widget.downloadService.startThumbnailDownload(video);
@@ -281,23 +280,23 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     if (!mounted) return;
-    _toast('Thumbnail saved to the downloads');
+    _toast(AppStrings.thumbnailSaved);
   }
 
   Future<void> _downloadTranscript() async {
     final video = _video;
     if (video == null) return;
-    _toast('Preparing transcript...');
+    _toast(AppStrings.preparingTranscript);
     try {
       final item = await widget.downloadService.transcribeVideo(video);
       if (!mounted) return;
-      _toast('${item.title} saved');
+      _toast(AppStrings.savedTitle(item.title));
       setState(() {});
     } catch (error) {
       if (!mounted) return;
       _toast(
         error.toString().replaceFirst('Exception: ', '').trim().isEmpty
-            ? 'Could not create the transcript'
+            ? AppStrings.couldNotCreateTranscript
             : error.toString().replaceFirst('Exception: ', '').trim(),
       );
     }
@@ -443,7 +442,7 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.fromLTRB(20, 16, 12, 0),
       child: Row(
         children: [
-          const Expanded(
+           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -476,7 +475,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   style: TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 2.2,
+                    letterSpacing: AppStrings.labelLetterSpacing(2.2),
                     color: AppColors.textMuted,
                   ),
                 ),
@@ -494,7 +493,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildHeadline() {
-    return const Padding(
+    return  Padding(
       padding: EdgeInsets.fromLTRB(20, 24, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -503,9 +502,10 @@ class _HomeScreenState extends State<HomeScreen> {
             AppStrings.homeHeadline,
             style: TextStyle(
               fontFamily: AppTheme.displayFontFamily,
-              fontSize: 37,
+              fontFamilyFallback: AppTheme.fontFamilyFallback,
+              fontSize: AppStrings.isJapanese ? 32 : 37,
               fontWeight: FontWeight.w600,
-              letterSpacing: -1.3,
+              letterSpacing: AppStrings.isJapanese ? -0.4 : -1.3,
               height: 1.02,
               color: AppColors.ink,
             ),
@@ -538,23 +538,24 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+             Text(
               AppStrings.startWithLink,
               style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w800,
-                letterSpacing: 1.6,
+                letterSpacing: AppStrings.labelLetterSpacing(1.6),
                 color: AppColors.lime,
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
+             Text(
               AppStrings.nextOfflineFavorite,
               style: TextStyle(
                 fontFamily: AppTheme.displayFontFamily,
-                fontSize: 22.5,
+                fontFamilyFallback: AppTheme.fontFamilyFallback,
+                fontSize: AppStrings.isJapanese ? 20.5 : 22.5,
                 fontWeight: FontWeight.w600,
-                letterSpacing: -0.6,
+                letterSpacing: AppStrings.isJapanese ? -0.2 : -0.6,
                 height: 1.15,
                 color: Colors.white,
               ),
@@ -584,7 +585,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _parseAndPreview(),
                       cursorColor: AppColors.lime,
-                      decoration: const InputDecoration(
+                      decoration:  InputDecoration(
                         hintText: AppStrings.pasteLink,
                         hintStyle: TextStyle(
                           color: Color(0xFF8FA79A),
@@ -616,7 +617,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   InkWell(
                     onTap: _pasteFromClipboard,
                     borderRadius: BorderRadius.circular(999),
-                    child: const Padding(
+                    child:  Padding(
                       padding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                       child: Text(
                         AppStrings.paste,
@@ -644,7 +645,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: AppColors.lime,
                   borderRadius: BorderRadius.all(Radius.circular(999)),
                 ),
-                child: const Row(
+                child:  Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
@@ -694,7 +695,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           TextButton(
             onPressed: _parseAndPreview,
-            child: const Text(
+            child:  Text(
               AppStrings.retry,
               style: TextStyle(
                 color: AppColors.redDanger,
@@ -712,12 +713,12 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
       child: Row(
         children: [
-          const Text(
+           Text(
             AppStrings.recentDownloadsLabel,
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w800,
-              letterSpacing: 1.8,
+              letterSpacing: AppStrings.labelLetterSpacing(1.8),
               color: AppColors.textMuted,
             ),
           ),
@@ -725,7 +726,7 @@ class _HomeScreenState extends State<HomeScreen> {
           InkWell(
             onTap: () => widget.onOpenTab(1),
             borderRadius: BorderRadius.circular(8),
-            child: const Padding(
+            child:  Padding(
               padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               child: Text(
                 AppStrings.viewAll,
@@ -816,10 +817,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String _recentMeta(DownloadItem item) {
     final type = switch (item.type) {
-      MediaType.video => 'Video',
-      MediaType.audio => 'Audio',
-      MediaType.image => 'Image',
-      MediaType.subtitle => 'Transcript',
+      MediaType.video => AppStrings.typeVideo,
+      MediaType.audio => AppStrings.typeAudio,
+      MediaType.image => AppStrings.typeImage,
+      MediaType.subtitle => AppStrings.typeTranscript,
     };
     final quality = item.qualityLabel?.trim();
     final size = formatFileSize(item.sizeBytes);
@@ -841,13 +842,13 @@ class _HomeScreenState extends State<HomeScreen> {
           color: AppColors.sage,
           borderRadius: BorderRadius.circular(18),
         ),
-        child: const Row(
+        child:  Row(
           children: [
             Icon(Icons.download_rounded, size: 20, color: AppColors.forest),
             SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Nothing saved yet — your downloads will appear here.',
+                AppStrings.nothingSavedYet,
                 style: TextStyle(
                   fontSize: 12.5,
                   color: AppColors.forestDeep,
@@ -935,7 +936,7 @@ class _LoadingOverlay extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                 Text(
                   AppStrings.preparing,
                   style: TextStyle(
                     fontSize: 14,

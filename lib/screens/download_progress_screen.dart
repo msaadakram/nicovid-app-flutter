@@ -85,68 +85,72 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
 
   String get _phaseLine {
     final progress = _progress;
-    if (progress == null) return 'Preparing…';
+    if (progress == null) return AppStrings.preparingEllipsis;
     switch (progress.status) {
       case DownloadStatus.queued:
-        return 'Getting ready…';
+        return AppStrings.gettingReady;
       case DownloadStatus.processing:
         final pct = progress.serverProgress.clamp(0, 99).round();
         if (progress.serverProcessing) {
           return pct > 0
-              ? 'Server is downloading and muxing · $pct%'
-              : 'Preparing on the server…';
+              ? AppStrings.serverDownloadingMuxing(pct)
+              : AppStrings.preparingOnServer;
         }
         return pct > 0
-            ? 'Processing on this device · $pct%'
-            : 'Processing with FFmpeg…';
+            ? AppStrings.processingOnDevice(pct)
+            : AppStrings.processingWithFfmpeg;
       case DownloadStatus.paused:
-        return 'Paused';
+        return AppStrings.paused;
       case DownloadStatus.completed:
-        return 'Saved to Downloads';
+        return AppStrings.savedToDownloads;
       case DownloadStatus.failed:
-        return progress.errorMessage ?? 'Something went wrong.';
+        return progress.errorMessage ?? AppStrings.somethingWentWrong;
       case DownloadStatus.canceled:
-        return 'Download canceled';
+        return AppStrings.downloadCanceled;
       case DownloadStatus.downloading:
         final remaining = progress.remainingBytes;
         final speed = progress.speedBytesPerSecond;
         final total = progress.knownTotalBytes;
-        final totalLabel =
-            total > 0 ? '${formatFileSize(total)} total' : 'size unknown';
+        final totalLabel = total > 0
+            ? AppStrings.totalSize(formatFileSize(total))
+            : AppStrings.sizeUnknown;
         if (speed > 0 && remaining > 0) {
-          return '~${_fmtDuration((remaining / speed).ceil())} left · $totalLabel';
+          return AppStrings.etaWithTotal(
+            _fmtDuration((remaining / speed).ceil()),
+            totalLabel,
+          );
         }
         if (total > 0 && remaining > 0) {
-          return '${formatFileSize(remaining)} left · $totalLabel';
+          return AppStrings.remainingWithTotal(
+            formatFileSize(remaining),
+            totalLabel,
+          );
         }
         if (speed > 0) return '$totalLabel · ${formatSpeed(speed)}';
-        return 'Starting transfer…';
+        return AppStrings.startingTransferShort;
     }
   }
 
-  static String _fmtDuration(int seconds) {
-    if (seconds < 60) return '${seconds}s';
-    final m = seconds ~/ 60;
-    final s = seconds % 60;
-    return s == 0 ? '${m}m' : '${m}m ${s}s';
-  }
+  static String _fmtDuration(int seconds) => AppStrings.shortDuration(seconds);
 
   String get _statusLabel {
     final progress = _progress;
-    if (progress == null) return 'PREPARING';
+    if (progress == null) return AppStrings.statusPreparing;
     if (progress.status == DownloadStatus.processing) {
       final pct = progress.serverProgress.clamp(0, 99).round();
-      final label = progress.serverProcessing ? 'SERVER PROCESSING' : 'PROCESSING';
+      final label = progress.serverProcessing
+          ? AppStrings.statusServerProcessing
+          : AppStrings.statusProcessing;
       return pct > 0 ? '$label · $pct%' : label;
     }
     return switch (progress.status) {
-      DownloadStatus.queued => 'QUEUED',
-      DownloadStatus.downloading => 'DOWNLOADING',
-      DownloadStatus.processing => 'PROCESSING',
-      DownloadStatus.paused => 'PAUSED',
-      DownloadStatus.completed => 'COMPLETE',
-      DownloadStatus.failed => 'FAILED',
-      DownloadStatus.canceled => 'CANCELED',
+      DownloadStatus.queued => AppStrings.statusQueued,
+      DownloadStatus.downloading => AppStrings.statusDownloading,
+      DownloadStatus.processing => AppStrings.statusProcessing,
+      DownloadStatus.paused => AppStrings.statusPaused,
+      DownloadStatus.completed => AppStrings.statusComplete,
+      DownloadStatus.failed => AppStrings.statusFailed,
+      DownloadStatus.canceled => AppStrings.statusCanceled,
     };
   }
 
@@ -185,7 +189,8 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${_progress?.isAudio == true ? 'Audio' : 'Video'} · background download',
+                      '${_progress?.isAudio == true ? AppStrings.typeAudio : AppStrings.typeVideo}'
+                      ' · ${AppStrings.backgroundDownload}',
                       style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w500,
@@ -197,12 +202,12 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
                     const SizedBox(height: 14),
                     _actionRow(paused, failed, completed),
                     const SizedBox(height: 16),
-                    const Text(
-                      'DOWNLOAD DETAILS',
+                    Text(
+                      AppStrings.downloadDetailsSection,
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 1.6,
+                        letterSpacing: AppStrings.labelLetterSpacing(1.6),
                         color: AppColors.textMuted,
                       ),
                     ),
@@ -214,7 +219,7 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
                     Center(
                       child: Text(
                         completed
-                            ? 'Saved in ${AppStrings.settingsDefaultPath}.'
+                            ? AppStrings.savedInPath(AppStrings.settingsDefaultPath)
                             : AppStrings.leavePageCaption,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
@@ -243,7 +248,7 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
             onPressed: () => Navigator.pop(context),
             icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
           ),
-          const Expanded(
+           Expanded(
             child: Text(
               AppStrings.downloadDetails,
               textAlign: TextAlign.center,
@@ -282,10 +287,10 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
             children: [
               Text(
                 _statusLabel,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: 1.8,
+                  letterSpacing: AppStrings.labelLetterSpacing(1.8),
                   color: AppColors.lime,
                 ),
               ),
@@ -304,6 +309,7 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
                 completed ? '100' : _percentText.replaceAll('%', ''),
                 style: const TextStyle(
                   fontFamily: AppTheme.displayFontFamily,
+                  fontFamilyFallback: AppTheme.fontFamilyFallback,
                   fontSize: 54,
                   fontWeight: FontWeight.w600,
                   height: 1,
@@ -334,7 +340,7 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
           const SizedBox(height: 14),
           if (failed)
             Text(
-              progress?.errorMessage ?? 'Something went wrong.',
+              progress?.errorMessage ?? AppStrings.somethingWentWrong,
               style: const TextStyle(
                 fontSize: 12,
                 color: Color(0xFFF3C0B8),
@@ -347,19 +353,19 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _statColumn(
-                  'DOWNLOADED',
+                  AppStrings.statDownloaded,
                   downloaded > 0 ? formatFileSize(downloaded) : '—',
                 ),
                 _statDivider(),
                 _statColumn(
-                  'REMAINING',
+                  AppStrings.statRemaining,
                   (total > 0 || completed)
                       ? formatFileSize(remaining)
                       : '—',
                 ),
                 _statDivider(),
                 _statColumn(
-                  'SPEED',
+                  AppStrings.statSpeed,
                   completed ? '—' : (speed > 0 ? formatSpeed(speed) : '—'),
                 ),
               ],
@@ -405,10 +411,10 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 8.5,
               fontWeight: FontWeight.w800,
-              letterSpacing: 1.1,
+              letterSpacing: AppStrings.labelLetterSpacing(1.1),
               color: Color(0x99FFFFFF),
             ),
           ),
@@ -445,7 +451,7 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
         width: double.infinity,
         child: FilledButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Done'),
+          child:  Text(AppStrings.done),
         ),
       );
     }
@@ -454,7 +460,7 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
         width: double.infinity,
         child: OutlinedButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(canceled ? 'Close' : 'Close'),
+          child:  Text(AppStrings.close),
         ),
       );
     }
@@ -486,7 +492,7 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      paused ? 'Resume' : 'Pause',
+                      paused ? AppStrings.resume : AppStrings.pause,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
@@ -514,13 +520,13 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
-                  Icon(Icons.close_rounded,
+                children: [
+                  const Icon(Icons.close_rounded,
                       size: 18, color: AppColors.redDanger),
-                  SizedBox(width: 6),
+                  const SizedBox(width: 6),
                   Text(
-                    'Cancel',
-                    style: TextStyle(
+                    AppStrings.cancel,
+                    style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
                       color: AppColors.redDanger,
@@ -550,17 +556,17 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Cancel download?'),
-        content: const Text('The partially downloaded file will be discarded.'),
+        title:  Text(AppStrings.cancelDownloadTitle),
+        content:  Text(AppStrings.cancelDownloadBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text(AppStrings.cancel),
+            child:  Text(AppStrings.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: AppColors.redDanger),
-            child: const Text('Cancel download'),
+            child:  Text(AppStrings.cancelDownloadAction),
           ),
         ],
       ),
@@ -584,12 +590,12 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
         children: [
           _DetailsRow(label: AppStrings.fileName, value: name),
           const Divider(height: 1, indent: 16, endIndent: 16),
-          const _DetailsRow(
+           _DetailsRow(
             label: AppStrings.location,
             value: AppStrings.settingsDefaultPath,
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
-          const _DetailsRow(
+           _DetailsRow(
             label: AppStrings.connection,
             value: AppStrings.backgroundDownload,
           ),
@@ -616,30 +622,30 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
         title = AppStrings.transcribeAudio;
         final pct = (progress!.transcriptProgress * 100).clamp(0, 100).round();
         body = pct > 0
-            ? 'Whisper is listening · $pct%'
-            : 'Whisper is listening to the audio…';
+            ? AppStrings.whisperListening(pct)
+            : AppStrings.whisperListeningDots;
         icon = Icons.graphic_eq_rounded;
         iconColor = AppColors.forest;
         iconBackground = AppColors.sage;
       case TranscriptState.ready:
         title = AppStrings.transcriptReady;
-        body = 'Saved to Transcripts. Open the Transcripts tab to read or export it.';
+        body = AppStrings.transcriptSavedBody;
         icon = Icons.check_circle_rounded;
         iconColor = AppColors.forest;
         iconBackground = AppColors.sage;
       case TranscriptState.failed:
-        title = 'Transcript failed';
+        title = AppStrings.transcriptFailedTitle;
         body = progress?.transcriptError?.trim().isNotEmpty == true
             ? progress!.transcriptError!.trim()
-            : 'The audio could not be transcribed. Try again.';
+            : AppStrings.transcriptFailedBody;
         icon = Icons.error_outline_rounded;
         iconColor = AppColors.redDanger;
         iconBackground = const Color(0xFFFBE9E7);
       case TranscriptState.none:
-        title = 'Transcript';
+        title = AppStrings.typeTranscript;
         body = completed
-            ? 'Turn the audio into text with Whisper. It is saved separately from the video.'
-            : 'Available after the download finishes.';
+            ? AppStrings.transcriptPrompt
+            : AppStrings.transcriptAfterDownload;
         icon = Icons.article_rounded;
         iconColor = AppColors.forest;
         iconBackground = AppColors.sage;
@@ -719,8 +725,8 @@ class _DownloadProgressScreenState extends State<DownloadProgressScreen> {
                 icon: const Icon(Icons.graphic_eq_rounded, size: 17),
                 label: Text(
                   state == TranscriptState.failed
-                      ? 'Retry transcription'
-                      : 'Transcribe audio',
+                      ? AppStrings.retryTranscription
+                      : AppStrings.transcribeAudioAction,
                   style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,

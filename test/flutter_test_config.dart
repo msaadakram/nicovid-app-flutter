@@ -24,6 +24,17 @@ Future<void> testExecutable(Future<void> Function() testMain) async {
     'assets/fonts/plus_jakarta_sans_extrabold.ttf',
   ]);
 
+  // Japanese glyphs for the language picker golden (the brand fonts are
+  // latin-only, so the CJK fallback has to be loaded into the same family).
+  final cjkFont =
+      File('/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf');
+  if (cjkFont.existsSync()) {
+    final bytes = await cjkFont.readAsBytes();
+    final cjkLoader = FontLoader('Droid Sans Fallback');
+    cjkLoader.addFont(Future.value(bytes.buffer.asByteData()));
+    await cjkLoader.load();
+  }
+
   await loadFamily('Fraunces', const [
     'assets/fonts/fraunces_semibold.ttf',
     'assets/fonts/fraunces_bold.ttf',

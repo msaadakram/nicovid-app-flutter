@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/app_colors.dart';
+import '../core/app_strings.dart';
 import '../models/download_item.dart';
 import '../services/download_service.dart';
 
@@ -94,7 +95,7 @@ class _DownloadProgressSheetState extends State<_DownloadProgressSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    progress?.title ?? 'Preparing download',
+                    progress?.title ?? AppStrings.preparingDownload,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -168,7 +169,7 @@ class _DownloadProgressSheetState extends State<_DownloadProgressSheet> {
                         widget.jobId,
                       ),
                       icon: const Icon(Icons.pause_rounded, size: 18),
-                      label: const Text('Pause'),
+                      label:  Text(AppStrings.pause),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.colorPrimary,
                         side: const BorderSide(color: AppColors.pinkSoftBorder),
@@ -200,10 +201,10 @@ class _DownloadProgressSheetState extends State<_DownloadProgressSheet> {
                     ),
                     label: Text(
                       status == DownloadStatus.completed
-                          ? 'Done'
+                          ? AppStrings.done
                           : status == DownloadStatus.failed
-                              ? 'Close'
-                              : 'Cancel',
+                              ? AppStrings.close
+                              : AppStrings.cancel,
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.colorPrimary,
@@ -226,19 +227,19 @@ class _DownloadProgressSheetState extends State<_DownloadProgressSheet> {
   static String _statusLabel(DownloadStatus status) {
     switch (status) {
       case DownloadStatus.queued:
-        return 'Queued';
+        return AppStrings.statusQueued;
       case DownloadStatus.downloading:
-        return 'Downloading...';
+        return AppStrings.statusDownloadingDots;
       case DownloadStatus.processing:
-        return 'Processing...';
+        return AppStrings.processing;
       case DownloadStatus.paused:
-        return 'Paused';
+        return AppStrings.paused;
       case DownloadStatus.completed:
-        return 'Download completed';
+        return AppStrings.statusDownloadCompleted;
       case DownloadStatus.failed:
-        return 'Download failed';
+        return AppStrings.statusDownloadFailed;
       case DownloadStatus.canceled:
-        return 'Download canceled';
+        return AppStrings.statusDownloadCanceled;
     }
   }
 

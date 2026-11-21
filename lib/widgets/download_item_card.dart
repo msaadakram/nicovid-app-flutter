@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../core/app_colors.dart';
+import '../core/app_strings.dart';
 import '../models/download_item.dart';
 
 class DownloadItemCard extends StatelessWidget {
@@ -67,7 +68,7 @@ class DownloadItemCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      item.qualityLabel ?? item.type.name.toUpperCase(),
+                      item.qualityLabel ?? _typeLabel(item.type),
                       style: const TextStyle(
                         fontSize: 11,
                         color: AppColors.textMuted,
@@ -87,7 +88,7 @@ class DownloadItemCard extends StatelessWidget {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        item.sourceUrl ?? 'Niconico',
+                        item.sourceUrl ?? AppStrings.niconico,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -116,6 +117,13 @@ class DownloadItemCard extends StatelessWidget {
       ),
     );
   }
+
+  static String _typeLabel(MediaType type) => switch (type) {
+        MediaType.video => AppStrings.typeVideo,
+        MediaType.audio => AppStrings.typeAudio,
+        MediaType.image => AppStrings.typeImage,
+        MediaType.subtitle => AppStrings.typeTranscript,
+      };
 
   Widget _thumbnail() {
     final preview = item.type == MediaType.image

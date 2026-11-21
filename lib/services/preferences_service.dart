@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/app_strings.dart';
 
 /// Persisted app state: settings and parse history.
 class PreferencesService extends ChangeNotifier {
@@ -15,10 +16,27 @@ class PreferencesService extends ChangeNotifier {
   static const String _keyTranscriptLanguage = 'transcript_language';
   static const String _keyHistory = 'parse_history';
   static const String _keyOnboarded = 'onboarded';
+  static const String _keyAppLanguage = 'app_language';
+  static const String _keyLanguageChosen = 'language_chosen';
 
   static Future<PreferencesService> load() async {
     final prefs = await SharedPreferences.getInstance();
     return PreferencesService._(prefs);
+  }
+
+  /// The interface language the user picked (English until they choose).
+  AppLanguage get appLanguage =>
+      AppLanguage.fromCode(_prefs.getString(_keyAppLanguage));
+
+  /// False on the very first launch, before the language picker is answered.
+  bool get hasChosenLanguage =>
+      _prefs.getBool(_keyLanguageChosen) ?? false;
+
+  /// Stores the picked interface language and marks onboarding as done.
+  Future<void> setAppLanguage(AppLanguage language) async {
+    await _prefs.setString(_keyAppLanguage, language.code);
+    await _prefs.setBool(_keyLanguageChosen, true);
+    notifyListeners();
   }
 
   bool get autoDownload => _prefs.getBool(_keyAutoDownload) ?? false;

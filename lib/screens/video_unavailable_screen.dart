@@ -33,9 +33,9 @@ class VideoUnavailableScreen extends StatelessWidget {
                     icon: const Icon(Icons.arrow_back_rounded,
                         color: AppColors.ink),
                   ),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Video unavailable',
+                      AppStrings.videoUnavailableTitle,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 16.5,
@@ -69,7 +69,7 @@ class VideoUnavailableScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 22),
-                    const Text(
+                     Text(
                       AppStrings.unavailableTitle,
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -83,7 +83,7 @@ class VideoUnavailableScreen extends StatelessWidget {
                     Text(
                       message.isEmpty
                           ? AppStrings.unavailableBody
-                          : "$message\nYour existing downloads are safe.",
+                          : "$message\n${AppStrings.downloadsAreSafe}",
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 13.5,
@@ -100,7 +100,7 @@ class VideoUnavailableScreen extends StatelessWidget {
                         color: AppColors.white,
                         borderRadius: BorderRadius.all(Radius.circular(20)),
                       ),
-                      child: const Column(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
@@ -112,10 +112,10 @@ class VideoUnavailableScreen extends StatelessWidget {
                               color: AppColors.ink,
                             ),
                           ),
-                          SizedBox(height: 8),
-                          _Bullet('The video may be private or removed.'),
-                          _Bullet('The link may be incomplete.'),
-                          _Bullet('Niconico may be temporarily unavailable.'),
+                          const SizedBox(height: 8),
+                          _Bullet(AppStrings.unavailableCheckPrivate),
+                          _Bullet(AppStrings.unavailableCheckLink),
+                          _Bullet(AppStrings.unavailableCheckService),
                         ],
                       ),
                     ),
@@ -127,7 +127,7 @@ class VideoUnavailableScreen extends StatelessWidget {
                           Navigator.pop(context);
                           onTryAgain?.call();
                         },
-                        child: const Text(AppStrings.unavailableTryAgain),
+                        child:  Text(AppStrings.unavailableTryAgain),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -135,11 +135,11 @@ class VideoUnavailableScreen extends StatelessWidget {
                       width: double.infinity,
                       child: OutlinedButton(
                         onPressed: () => Navigator.pop(context),
-                        child: const Text(AppStrings.unavailableEditLink),
+                        child:  Text(AppStrings.unavailableEditLink),
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
+                     Text(
                       AppStrings.unavailableFoot,
                       textAlign: TextAlign.center,
                       style: TextStyle(

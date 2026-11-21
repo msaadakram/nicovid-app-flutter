@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
+import '../core/app_strings.dart';
 import '../models/nico_video.dart';
 import '../models/transcript.dart';
 import 'niconico_service.dart';
@@ -13,8 +14,8 @@ import 'niconico_service.dart';
 /// metadata transcript, so the download always produces a readable file.
 class TranscriptService {
   TranscriptService({NiconicoService? service, Dio? dio})
-      : _service = service ?? NiconicoService(),
-        _dio = dio ?? Dio();
+    : _service = service ?? NiconicoService(),
+      _dio = dio ?? Dio();
 
   final NiconicoService _service;
   final Dio _dio;
@@ -35,7 +36,7 @@ class TranscriptService {
           source: TranscriptSource.subtitles,
           cues: cues,
           extension: 'srt',
-          title: track.label.isEmpty ? 'Subtitles' : track.label,
+          title: track.label.isEmpty ? AppStrings.subtitlesLabel : track.label,
           rawContent: content,
           language: track.language,
         );
@@ -45,7 +46,7 @@ class TranscriptService {
         source: TranscriptSource.subtitles,
         cues: const <TranscriptCue>[],
         extension: track.format == 'srt' ? 'srt' : track.format,
-        title: track.label.isEmpty ? 'Subtitles' : track.label,
+        title: track.label.isEmpty ? AppStrings.subtitlesLabel : track.label,
         rawContent: content,
         language: track.language,
       );
@@ -57,7 +58,7 @@ class TranscriptService {
         source: TranscriptSource.comments,
         cues: comments,
         extension: 'txt',
-        title: 'Comment transcript',
+        title: AppStrings.commentTranscriptLabel,
       );
     }
 
@@ -65,7 +66,7 @@ class TranscriptService {
       source: TranscriptSource.metadata,
       cues: const <TranscriptCue>[],
       extension: 'txt',
-      title: 'Video information',
+      title: AppStrings.videoInformationLabel,
       rawContent: buildMetadataTranscript(video),
     );
   }
@@ -179,9 +180,7 @@ class TranscriptService {
       final end = cue.end ?? cue.start + const Duration(seconds: 3);
       buffer
         ..writeln('${i + 1}')
-        ..writeln(
-          '${_formatSrtTime(cue.start)} --> ${_formatSrtTime(end)}',
-        )
+        ..writeln('${_formatSrtTime(cue.start)} --> ${_formatSrtTime(end)}')
         ..writeln(cue.text)
         ..writeln();
     }
@@ -218,25 +217,29 @@ class TranscriptService {
       ..writeln(video.title)
       ..writeln('=' * video.title.length)
       ..writeln()
-      ..writeln('Channel: ${video.channelName}')
-      ..writeln('Video id: ${video.id}')
-      ..writeln('Duration: ${video.durationSeconds}s')
-      ..writeln('Views: ${video.viewCount}')
-      ..writeln('Likes: ${video.likeCount}')
-      ..writeln('Comments: ${video.commentCount}');
+      ..writeln(AppStrings.transcriptChannel(video.channelName))
+      ..writeln(AppStrings.transcriptVideoId(video.id))
+      ..writeln(AppStrings.transcriptDuration('${video.durationSeconds}'))
+      ..writeln(AppStrings.transcriptViews(video.viewCount))
+      ..writeln(AppStrings.transcriptLikes(video.likeCount))
+      ..writeln(AppStrings.transcriptComments(video.commentCount));
     if (video.registeredAt != null) {
-      buffer.writeln('Published: ${video.registeredAt!.toIso8601String()}');
+      buffer.writeln(
+        AppStrings.transcriptPublished(video.registeredAt!.toIso8601String()),
+      );
     }
     buffer
-      ..writeln('Source: ${video.sourceUrl}')
+      ..writeln(AppStrings.transcriptSource(video.sourceUrl))
       ..writeln()
-      ..writeln('Description')
+      ..writeln(AppStrings.transcriptDescriptionLabel)
       ..writeln('-----------')
       ..writeln(video.description);
     if (video.tags.isNotEmpty) {
       buffer
         ..writeln()
-        ..writeln('Tags: ${video.tags.map((tag) => '#$tag').join(' ')}');
+        ..writeln(
+          AppStrings.transcriptTags(video.tags.map((tag) => '#$tag').join(' ')),
+        );
     }
     return buffer.toString();
   }
@@ -256,8 +259,7 @@ class TranscriptService {
   }
 
   /// Encodes text to UTF-8 bytes, used when writing transcript files.
-  static List<int> encodeText(String content) =>
-      utf8.encode(content);
+  static List<int> encodeText(String content) => utf8.encode(content);
 
   static Duration? _parseTimestamp(String value) {
     final normalized = value.trim().replaceFirst(',', '.');
@@ -293,7 +295,10 @@ class TranscriptService {
     final hours = duration.inHours.toString().padLeft(2, '0');
     final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
     final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
-    final millis = duration.inMilliseconds.remainder(1000).toString().padLeft(3, '0');
+    final millis = duration.inMilliseconds
+        .remainder(1000)
+        .toString()
+        .padLeft(3, '0');
     return '$hours:$minutes:$seconds,$millis';
   }
 
@@ -301,7 +306,10 @@ class TranscriptService {
     final hours = duration.inHours.toString().padLeft(2, '0');
     final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
     final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
-    final millis = duration.inMilliseconds.remainder(1000).toString().padLeft(3, '0');
+    final millis = duration.inMilliseconds
+        .remainder(1000)
+        .toString()
+        .padLeft(3, '0');
     return '$hours:$minutes:$seconds.$millis';
   }
 

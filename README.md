@@ -12,6 +12,9 @@ No login, no account, no desktop software.
 
 ## Features
 
+- 🌐 **Two interface languages** — the first launch asks for English or
+  Japanese and every single word of the app follows the choice; it can be
+  changed later in Settings
 - 🔁 **Automatic fallback to a backend** ([api.downforge.me](https://api.downforge.me),
   yt-dlp + ffmpeg hosted on Heroku) when a video can't be resolved from the
   device — e.g. regional blocks — so downloads and transcripts still work
@@ -44,13 +47,15 @@ No login, no account, no desktop software.
 | Download details — live forest progress card | `lib/screens/download_progress_screen.dart` |
 | Downloads — filter chips, search, active jobs, file actions | `lib/screens/downloads_screen.dart` |
 | Transcripts — library, search, export; dedicated reader | `lib/screens/transcripts_screen.dart`, `lib/screens/transcript_reader_screen.dart` |
-| Settings — account, defaults, storage meter | `lib/screens/settings_screen.dart` |
+| Settings — app language, account, defaults, storage meter | `lib/screens/settings_screen.dart` |
+| Language picker — first launch, English / 日本語 | `lib/screens/language_screen.dart` |
 | Video unavailable — full-page error state | `lib/screens/video_unavailable_screen.dart` |
 
 **Design system:** forest `#182B27`, lime `#D2F382`, warm canvas `#F4F6F3`,
-Fraunces (display) + Plus Jakarta Sans (UI). Full mockups and the design deck
-live in `store/ui/` (9 golden-rendered screens, a contact sheet, and a
-10-page PDF).
+Fraunces (display) + Plus Jakarta Sans (UI) with a platform CJK fallback for
+Japanese copy. Full mockups and the design deck live in `store/ui/`
+(12 golden-rendered screens — including the language picker and the Japanese
+home/settings screens — a contact sheet, and a 13-page PDF).
 
 ```bash
 python3 tool/build_deliverables.py   # regenerate store/ui from test/goldens
@@ -90,6 +95,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs `flutter analyze`,
 lib/
   main.dart / app.dart       # entry, routing, deep links
   core/                      # theme, design tokens (colors, typography), strings
+                             # (AppStrings — runtime English/Japanese catalog)
   models/                    # NicoVideoInfo, DownloadItem, Transcript
   services/                  # niconico_service, backend_niconico_service (fallback),
                              # download_service, transcript_service, preferences_service
@@ -98,7 +104,7 @@ lib/
 android/                     # applicationId com.nicovid.downloader
 store/                       # Play Store listing artwork (icons)
 tool/                        # store/ui deliverables generator
-test/                        # unit + widget tests (76 cases)
+test/                        # unit + widget tests (82 cases)
 ```
 
 ## Privacy

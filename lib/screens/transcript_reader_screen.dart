@@ -54,7 +54,7 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Could not read this transcript: $error';
+        _error = AppStrings.couldNotReadTranscript('$error');
       });
     }
   }
@@ -104,10 +104,10 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
 
   String get _durationLabel {
     final seconds = widget.item.durationSeconds ?? 0;
-    if (seconds <= 0) return 'Transcript';
+    if (seconds <= 0) return AppStrings.typeTranscript;
     final m = (seconds ~/ 60).toString().padLeft(2, '0');
     final s = (seconds % 60).toString().padLeft(2, '0');
-    return '$m:$s duration';
+    return AppStrings.durationLabel('$m:$s');
   }
 
   static String _mmss(Duration d) =>
@@ -158,7 +158,9 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('Could not export: $error')));
+        ..showSnackBar(
+          SnackBar(content: Text(AppStrings.couldNotExport('$error'))),
+        );
     }
   }
 
@@ -196,9 +198,9 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
             onPressed: () => Navigator.pop(context),
             icon: const Icon(Icons.arrow_back_rounded, color: AppColors.ink),
           ),
-          const Expanded(
+          Expanded(
             child: Text(
-              'Transcript',
+              AppStrings.typeTranscript,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 16.5,
@@ -261,7 +263,7 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            '$_durationLabel · AI-generated',
+            '$_durationLabel · ${AppStrings.aiGenerated}',
             style: const TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w500,
@@ -275,7 +277,7 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
               color: AppColors.greenSoftBg,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Row(
+            child:  Row(
               children: [
                 Icon(Icons.check_rounded, size: 18, color: AppColors.nicoGreen),
                 SizedBox(width: 10),
@@ -311,7 +313,7 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
                       fontWeight: FontWeight.w500,
                       color: AppColors.ink,
                     ),
-                    decoration: const InputDecoration(
+                    decoration:  InputDecoration(
                       hintText: AppStrings.transcriptSearchHint,
                       hintStyle: TextStyle(
                         color: AppColors.textMuted,
@@ -340,11 +342,11 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
           if (cues.isEmpty && _raw.trim().isNotEmpty)
             _plainCard()
           else if (cues.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(18),
+            Padding(
+              padding: const EdgeInsets.all(18),
               child: Center(
                 child: Text(
-                  'No matching lines.',
+                  AppStrings.noMatchingLines,
                   style: TextStyle(
                     fontSize: 13,
                     color: AppColors.textMuted,
@@ -359,8 +361,8 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
           Center(
             child: Text(
               _cues.isEmpty
-                  ? 'Plain text transcript'
-                  : 'Showing ${cues.length} of ${_cues.length} segments',
+                  ? AppStrings.plainTextTranscript
+                  : AppStrings.showingSegments(cues.length, _cues.length),
               style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -455,7 +457,7 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
           children: [
             Row(
               children: [
-                const Text(
+                 Text(
                   AppStrings.exportFormat,
                   style: TextStyle(
                     fontSize: 12.5,
@@ -489,7 +491,7 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
                   color: AppColors.forest,
                   borderRadius: BorderRadius.all(Radius.circular(999)),
                 ),
-                child: const Row(
+                child:  Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.download_rounded, size: 19, color: Colors.white),
@@ -508,8 +510,8 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
-              'TXT for reading · SRT for timed subtitles',
+            Text(
+              AppStrings.exportFormatHint,
               style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w500,

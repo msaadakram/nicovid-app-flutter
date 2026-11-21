@@ -237,6 +237,7 @@ class _SplashScreenState extends State<SplashScreen>
                 AppStrings.appName,
                 style: TextStyle(
                   fontFamily: AppTheme.displayFontFamily,
+                  fontFamilyFallback: AppTheme.fontFamilyFallback,
                   fontSize: 46,
                   fontWeight: FontWeight.w600,
                   color: const Color(0xFFF4F6F3),
@@ -258,8 +259,8 @@ class _SplashScreenState extends State<SplashScreen>
           opacity: _tagOpacity.value,
           child: SlideTransition(
             position: _tagSlide,
-            child: const Text(
-              'Video, audio, and every word.',
+            child: Text(
+              AppStrings.tagline,
               style: TextStyle(
                 fontSize: 14.5,
                 color: Color(0xFFB9CDC0),
@@ -318,11 +319,11 @@ class _SplashScreenState extends State<SplashScreen>
               opacity: _fromOpacity.value,
               child: child,
             ),
-            child: const Column(
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'FROM',
+                  AppStrings.fromLabel,
                   style: TextStyle(
                     fontSize: 9,
                     color: Color(0x8CF4F6F3),
@@ -337,7 +338,7 @@ class _SplashScreenState extends State<SplashScreen>
                     fontSize: 11,
                     color: Color(0xCCF4F6F3),
                     fontWeight: FontWeight.w600,
-                    letterSpacing: 1.15,
+                    letterSpacing: AppStrings.labelLetterSpacing(1.15),
                   ),
                 ),
               ],
@@ -350,13 +351,13 @@ class _SplashScreenState extends State<SplashScreen>
               opacity: _forNiconicoOpacity.value,
               child: child,
             ),
-            child: const Text(
+            child:  Text(
               AppStrings.forNiconico,
               style: TextStyle(
                 fontSize: 10,
                 color: Color(0x66F4F6F3),
                 fontWeight: FontWeight.w800,
-                letterSpacing: 2.6,
+                letterSpacing: AppStrings.labelLetterSpacing(2.6),
               ),
             ),
           ),

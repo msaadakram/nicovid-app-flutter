@@ -32,12 +32,13 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
   int _tab = 0; // 0 = all, 1 = ready
   bool _generating = false;
   double _generateProgress = 0;
-  String _generateTitle = 'Preparing…';
+  String _generateTitle = '';
   int _lastHistoryLength = -1;
 
   @override
   void initState() {
     super.initState();
+    _generateTitle = AppStrings.preparingEllipsis;
     _lastHistoryLength = widget.downloadService.history.length;
     widget.downloadService.addListener(_onServiceChanged);
   }
@@ -114,9 +115,9 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
       padding: const EdgeInsets.fromLTRB(20, 18, 12, 4),
       child: Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Text(
-              'Transcripts',
+              AppStrings.navTranscripts,
               style: TextStyle(
                 fontSize: 27,
                 fontWeight: FontWeight.w800,
@@ -126,7 +127,7 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
             ),
           ),
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: AppStrings.refresh,
             onPressed: () => setState(() {}),
             icon: const Icon(Icons.refresh_rounded, color: AppColors.forest),
           ),
@@ -136,7 +137,7 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
   }
 
   Widget _buildHeadline() {
-    return const Padding(
+    return  Padding(
       padding: EdgeInsets.fromLTRB(20, 4, 20, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -145,9 +146,10 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
             AppStrings.transcriptsHeadline,
             style: TextStyle(
               fontFamily: AppTheme.displayFontFamily,
-              fontSize: 31,
+              fontFamilyFallback: AppTheme.fontFamilyFallback,
+              fontSize: AppStrings.isJapanese ? 28 : 31,
               fontWeight: FontWeight.w600,
-              letterSpacing: -0.9,
+              letterSpacing: AppStrings.labelLetterSpacing(-0.9),
               height: 1.05,
               color: AppColors.ink,
             ),
@@ -189,7 +191,7 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
                   fontWeight: FontWeight.w500,
                   color: AppColors.ink,
                 ),
-                decoration: const InputDecoration(
+                decoration:  InputDecoration(
                   hintText: AppStrings.transcriptsSearchHint,
                   hintStyle: TextStyle(
                     color: AppColors.textMuted,
@@ -219,7 +221,7 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
   }
 
   Widget _buildFilters() {
-    final labels = [('All', 0), ('Ready', 1)];
+    final labels = [(AppStrings.transcriptsFilterAll, 0), (AppStrings.transcriptsFilterReady, 1)];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       child: Row(
@@ -293,7 +295,7 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
                   size: 38, color: AppColors.forest),
             ),
             const SizedBox(height: 18),
-            const Text(
+             Text(
               AppStrings.transcriptsEmptyTitle,
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -304,7 +306,7 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+             Text(
               AppStrings.transcriptsEmptyMessage,
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -320,7 +322,7 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
               child: OutlinedButton.icon(
                 onPressed: _generating ? null : _newTranscript,
                 icon: const Icon(Icons.link_rounded, size: 18),
-                label: const Text(
+                label:  Text(
                   AppStrings.transcriptsGenerate,
                   style: TextStyle(
                     fontSize: 13,
@@ -368,7 +370,7 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
               ),
               const SizedBox(width: 8),
               Text(
-                _generating ? 'Transcribing…' : AppStrings.newTranscript,
+                _generating ? AppStrings.transcribing : AppStrings.newTranscript,
                 style: const TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w800,
@@ -451,7 +453,7 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
     setState(() {
       _generating = true;
       _generateProgress = 0;
-      _generateTitle = 'Preparing transcript…';
+      _generateTitle = AppStrings.preparingTranscriptEllipsis;
     });
 
     try {
@@ -471,7 +473,7 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
         _generating = false;
         _generateProgress = 0;
       });
-      _toast('${item.title} saved');
+      _toast(AppStrings.savedTitle(item.title));
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -480,7 +482,7 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
       });
       _toast(
         error.toString().replaceFirst('Exception: ', '').trim().isEmpty
-            ? 'Could not generate the transcript.'
+            ? AppStrings.couldNotGenerateTranscript
             : error.toString().replaceFirst('Exception: ', '').trim(),
       );
     }
@@ -583,8 +585,8 @@ class _TranscriptRow extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'Ready',
+                      Text(
+                        AppStrings.transcriptsReady,
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
@@ -639,7 +641,7 @@ class _TranscriptLinkDialogState extends State<_TranscriptLinkDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('New transcript'),
+      title:  Text(AppStrings.newTranscript),
       content: TextField(
         controller: _controller,
         autofocus: true,
@@ -653,11 +655,11 @@ class _TranscriptLinkDialogState extends State<_TranscriptLinkDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text(AppStrings.cancel),
+          child:  Text(AppStrings.cancel),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _controller.text.trim()),
-          child: const Text('Transcribe'),
+          child:  Text(AppStrings.transcribeAction),
         ),
       ],
     );

@@ -94,7 +94,7 @@ class _QualitySheetState extends State<_QualitySheet> {
               ),
             ),
             const SizedBox(height: 14),
-            const Text(
+             Text(
               AppStrings.downloadOptions,
               style: TextStyle(
                 fontSize: 18,
@@ -105,8 +105,8 @@ class _QualitySheetState extends State<_QualitySheet> {
             const SizedBox(height: 3),
             Text(
               _type == DownloadType.audio
-                  ? 'Save the audio track as an MP3 file'
-                  : 'Pick a resolution to save this video',
+                  ? AppStrings.saveAudioAsMp3
+                  : AppStrings.pickResolution,
               style: const TextStyle(
                 fontSize: 12,
                 color: AppColors.textMuted,
@@ -167,7 +167,7 @@ class _QualitySheetState extends State<_QualitySheet> {
                   ),
                   child: Text(
                     _type == DownloadType.audio
-                        ? 'Download Audio (MP3)'
+                        ? AppStrings.downloadAudioMp3
                         : AppStrings.downloadNow,
                     style: const TextStyle(
                       fontSize: 15,
@@ -183,7 +183,7 @@ class _QualitySheetState extends State<_QualitySheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Use ${_ordered.first.label} as my default',
+                      AppStrings.useAsDefault(_ordered.first.label),
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -244,13 +244,13 @@ class _QualitySheetState extends State<_QualitySheet> {
         children: [
           _TypeOption(
             icon: Icons.movie_rounded,
-            label: 'Video',
+            label: AppStrings.typeVideo,
             selected: _type == DownloadType.video,
             onTap: () => setState(() => _type = DownloadType.video),
           ),
           _TypeOption(
             icon: Icons.graphic_eq_rounded,
-            label: 'Audio',
+            label: AppStrings.typeAudio,
             selected: _type == DownloadType.audio,
             onTap: () => setState(() => _type = DownloadType.audio),
           ),
@@ -491,7 +491,7 @@ class _QualityCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              _usable ? 'MP4 · HD' : 'Unavailable',
+              _usable ? AppStrings.mp4Hd : AppStrings.unavailable,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(

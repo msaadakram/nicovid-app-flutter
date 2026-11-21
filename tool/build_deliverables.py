@@ -27,6 +27,7 @@ MUTED = (120, 132, 127)
 PAPER = (246, 247, 245)
 
 TITLES = {
+    "00_language.png": "First launch — choose your language",
     "00_splash.png": "Splash",
     "01_home.png": "Home — paste a link",
     "02_downloads.png": "Downloads",
@@ -37,6 +38,8 @@ TITLES = {
     "07_video_unavailable.png": "Video unavailable",
     "09_download_progress.png": "Download progress",
     "10_download_complete.png": "Download complete · transcript ready",
+    "11_home_japanese.png": "Home — Japanese",
+    "12_settings_japanese.png": "Settings — Japanese",
 }
 
 

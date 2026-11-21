@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nicovid/app.dart';
+import 'package:nicovid/core/app_strings.dart';
 import 'package:nicovid/core/app_theme.dart';
 import 'package:nicovid/models/download_item.dart';
 import 'package:nicovid/models/nico_video.dart';
@@ -24,7 +25,11 @@ void main() {
   const size = Size(1170, 2532);
 
   setUp(() {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
+    AppStrings.language = AppLanguage.english;
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'app_language': 'en',
+      'language_chosen': true,
+    });
   });
 
   Future<NicoVidApp> pumpApp(WidgetTester tester, {String? initialUrl}) async {
@@ -37,6 +42,31 @@ void main() {
     await tester.pumpWidget(app);
     return app;
   }
+
+  testWidgets('00 language picker', (tester) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    // A brand new install: no language has been chosen yet.
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final preferences = await PreferencesService.load();
+
+    await tester.pumpWidget(
+      NicoVidApp(
+        preferences: preferences,
+        niconicoService: NiconicoService(),
+        downloadService: DownloadService(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(NicoVidApp),
+      matchesGoldenFile('goldens/00_language.png'),
+    );
+  });
 
   testWidgets('00 splash', (tester) async {
     tester.view.physicalSize = size;
@@ -359,6 +389,67 @@ This narrow lane has been unchanged for over two hundred years.
     await expectLater(
       find.byType(VideoUnavailableScreen),
       matchesGoldenFile('goldens/07_video_unavailable.png'),
+    );
+  });
+
+  testWidgets('11 japanese home', (tester) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'app_language': 'ja',
+      'language_chosen': true,
+    });
+    final preferences = await PreferencesService.load();
+
+    await tester.pumpWidget(
+      NicoVidApp(
+        preferences: preferences,
+        niconicoService: NiconicoService(),
+        downloadService: DownloadService(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 2750));
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(NicoVidApp),
+      matchesGoldenFile('goldens/11_home_japanese.png'),
+    );
+  });
+
+  testWidgets('12 japanese settings', (tester) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'app_language': 'ja',
+      'language_chosen': true,
+    });
+    final preferences = await PreferencesService.load();
+
+    await tester.pumpWidget(
+      NicoVidApp(
+        preferences: preferences,
+        niconicoService: NiconicoService(),
+        downloadService: DownloadService(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 2750));
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('設定'));
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(NicoVidApp),
+      matchesGoldenFile('goldens/12_settings_japanese.png'),
     );
   });
 

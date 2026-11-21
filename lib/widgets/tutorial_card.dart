@@ -21,7 +21,7 @@ class TutorialCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          const Text(
+           Text(
             AppStrings.easyToDownload,
             style: TextStyle(
               fontSize: 22,
@@ -30,7 +30,7 @@ class TutorialCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+           Text(
             AppStrings.easyToDownloadSubtitle,
             style: TextStyle(
               fontSize: 14,
@@ -82,7 +82,7 @@ class TutorialCard extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: InkWell(
               onTap: onMore,
-              child: const Text(
+              child:  Text(
                 AppStrings.viewMoreTutorials,
                 style: TextStyle(
                   fontSize: 13,
@@ -144,7 +144,7 @@ Future<void> showTutorialDialog(BuildContext context) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+             Text(
               AppStrings.tutorialTitle,
               style: TextStyle(
                 fontSize: 18,
@@ -153,17 +153,17 @@ Future<void> showTutorialDialog(BuildContext context) {
               ),
             ),
             const SizedBox(height: 16),
-            const _TutorialStep(
+             _TutorialStep(
               title: AppStrings.tutorialStep1Title,
               description: AppStrings.tutorialStep1Desc,
             ),
             const SizedBox(height: 12),
-            const _TutorialStep(
+             _TutorialStep(
               title: AppStrings.tutorialStep2Title,
               description: AppStrings.tutorialStep2Desc,
             ),
             const SizedBox(height: 12),
-            const _TutorialStep(
+             _TutorialStep(
               title: AppStrings.tutorialStep3Title,
               description: AppStrings.tutorialStep3Desc,
             ),
@@ -180,7 +180,7 @@ Future<void> showTutorialDialog(BuildContext context) {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text(
+                child:  Text(
                   AppStrings.gotIt,
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),

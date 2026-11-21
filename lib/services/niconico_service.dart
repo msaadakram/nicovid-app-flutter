@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
+import '../core/app_strings.dart';
 import '../models/nico_video.dart';
 import '../models/transcript.dart';
 
@@ -48,15 +49,16 @@ final class NicoException implements Exception {
 final class NiconicoService {
   /// Creates a service. A custom [dio] client can be injected for testing.
   NiconicoService({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 15),
-                receiveTimeout: const Duration(seconds: 20),
-                sendTimeout: const Duration(seconds: 20),
-                headers: const <String, String>{'User-Agent': _userAgent},
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 15),
+              receiveTimeout: const Duration(seconds: 20),
+              sendTimeout: const Duration(seconds: 20),
+              headers: const <String, String>{'User-Agent': _userAgent},
+            ),
+          );
 
   /// Base URL of the niconico web service.
   static const String baseUrl = 'https://www.nicovideo.jp';
@@ -141,7 +143,7 @@ final class NiconicoService {
     final id = extractVideoId(urlOrId);
     if (id == null) {
       throw NicoException(
-        'Not a valid niconico URL or video id: $urlOrId',
+        AppStrings.invalidNiconicoUrl(urlOrId),
         kind: NicoErrorKind.invalidUrl,
       );
     }
@@ -161,13 +163,13 @@ final class NiconicoService {
     }
     if (page.isPrivate) {
       throw NicoException(
-        'This video is private or members only: $id',
+        AppStrings.privateOrMembersOnly(id),
         kind: NicoErrorKind.privateVideo,
       );
     }
     if (page.isGeoBlocked) {
       throw NicoException(
-        'This video is blocked in this region: $id',
+        AppStrings.blockedInThisRegion(id),
         kind: NicoErrorKind.geoBlocked,
       );
     }
@@ -193,39 +195,38 @@ final class NiconicoService {
     try {
       final id = extractVideoId(videoId) ?? videoId.trim();
       if (id.isEmpty) {
-        lastResolveError = 'That link does not look like a Niconico video.';
+        lastResolveError = AppStrings.invalidLinkLooksNotNiconico;
         return qualities;
       }
 
       final apiData = await _fetchWatchApiData(id);
       if (apiData == null) {
-        lastResolveError =
-            'Niconico did not answer with video details. The network may be blocking the request — check the connection and try again.';
+        lastResolveError = AppStrings.noVideoDetailsAnswer;
         return qualities;
       }
 
       final domand = _asMap(_asMap(apiData['media'])?['domand']);
       if (domand == null) {
-        lastResolveError =
-            'Niconico changed how streams are delivered (no domand media block). The video details are still shown.';
+        lastResolveError = AppStrings.streamsDeliveryChanged;
         return qualities;
       }
 
       final accessRightKey = domand['accessRightKey']?.toString();
-      final watchTrackId = _asMap(apiData['client'])?['watchTrackId']?.toString();
+      final watchTrackId = _asMap(
+        apiData['client'],
+      )?['watchTrackId']?.toString();
       if (accessRightKey == null ||
           accessRightKey.isEmpty ||
           watchTrackId == null ||
           watchTrackId.isEmpty) {
-        lastResolveError =
-            'Niconico did not issue a streaming ticket for this video (it may be unpublished or region-restricted).';
+        lastResolveError = AppStrings.noStreamingTicket;
         return qualities;
       }
 
       final videos = _availableVideos(domand);
       final audios = _availableAudios(domand);
       if (videos.isEmpty || audios.isEmpty) {
-        lastResolveError = 'No playable renditions were published for this video.';
+        lastResolveError = AppStrings.noPlayableRenditions;
         return qualities;
       }
 
@@ -253,10 +254,13 @@ final class NiconicoService {
       );
 
       final responseMap = _decodeMap(response.data);
-      final contentUrl = _asMap(responseMap?['data'])?['contentUrl']?.toString();
+      final contentUrl = _asMap(
+        responseMap?['data'],
+      )?['contentUrl']?.toString();
       if (contentUrl == null || contentUrl.isEmpty) {
-        lastResolveError =
-            'The stream service sent no playlist address (HTTP ${response.statusCode}).';
+        lastResolveError = AppStrings.noPlaylistAddress(
+          response.statusCode ?? 0,
+        );
         return qualities;
       }
 
@@ -276,33 +280,33 @@ final class NiconicoService {
 
       final resolved = _parseHlsPlaylist(playlist, contentUrl);
       if (resolved.isEmpty) {
-        lastResolveError =
-            'The playlist was received but no playable renditions could be read from it.';
+        lastResolveError = AppStrings.noRenditionsInPlaylist;
         return qualities;
       }
       return _mergeQualities(resolved, qualities);
     } on DioException catch (error) {
       final badHost = error.requestOptions.uri.host;
       final badCode = error.response?.statusCode;
-      final regionHint = (badCode == 403 &&
+      final regionHint =
+          (badCode == 403 &&
               (badHost.contains('domand') ||
-               badHost.contains('delivery') ||
-               badHost.contains('nvapi') ||
-               badHost.contains('cdn')))
-          ? ' The video CDN refused the request (HTTP 403) — the video is very likely region-locked for streaming outside Japan.'
+                  badHost.contains('delivery') ||
+                  badHost.contains('nvapi') ||
+                  badHost.contains('cdn')))
+          ? AppStrings.regionLockedHint
           : '';
       lastResolveError = switch (error.type) {
         DioExceptionType.badResponse =>
-          'HTTP ${badCode ?? 'unknown'} from $badHost.$regionHint',
+          '${AppStrings.httpErrorFromHost(badCode ?? 0, badHost)}$regionHint',
         DioExceptionType.connectionTimeout ||
         DioExceptionType.sendTimeout ||
         DioExceptionType.receiveTimeout =>
-          'Connection to Niconico timed out. Check the network and try again.',
-        _ => 'Network error while contacting Niconico: ${error.message ?? error.type.name}.',
+          AppStrings.connectionToNiconicoTimedOut,
+        _ => AppStrings.networkErrorNiconico,
       };
       return qualities;
-    } catch (error) {
-      lastResolveError = 'Could not fetch the stream: $error';
+    } catch (_) {
+      lastResolveError = AppStrings.couldNotFetchStream;
       return qualities;
     }
   }
@@ -341,7 +345,7 @@ final class NiconicoService {
             NicoSubtitleTrack(
               url: '',
               language: 'ja',
-              label: 'Timed text',
+              label: AppStrings.timedTextLabel,
               format: 'vtt',
               inlineContent: body,
             ),
@@ -419,9 +423,9 @@ final class NiconicoService {
     if (value is Map) {
       final map = _asMap(value);
       if (map != null) {
-        final language =
-            _textOf(map['language']) ?? _textOf(map['lang']) ?? '';
-        final label = _textOf(map['label']) ??
+        final language = _textOf(map['language']) ?? _textOf(map['lang']) ?? '';
+        final label =
+            _textOf(map['label']) ??
             _textOf(map['name']) ??
             _textOf(map['title']) ??
             '';
@@ -435,7 +439,7 @@ final class NiconicoService {
             NicoSubtitleTrack(
               url: url,
               language: language,
-              label: label.isEmpty ? 'Subtitles' : label,
+              label: label.isEmpty ? AppStrings.subtitlesLabel : label,
               format: format,
             ),
           );
@@ -489,18 +493,20 @@ final class NiconicoService {
 
       final status = response.statusCode ?? 0;
       if (status == 404) {
-        throw NicoException('Video not found: $id', kind: NicoErrorKind.notFound);
+        throw NicoException(
+          AppStrings.videoNotFound(id),
+          kind: NicoErrorKind.notFound,
+        );
       }
       if (status == 403) {
         throw NicoException(
-          'Niconico blocked the request for this video (HTTP 403). '
-          'The video may be region-restricted or the network is blocked.',
+          AppStrings.niconicoBlockedRequest,
           kind: NicoErrorKind.geoBlocked,
         );
       }
       if (status < 200 || status >= 300) {
         throw NicoException(
-          'Unexpected response ($status) for video: $id',
+          AppStrings.unexpectedResponse(status, id),
           kind: NicoErrorKind.network,
         );
       }
@@ -512,17 +518,19 @@ final class NiconicoService {
     } on DioException catch (error) {
       final status = error.response?.statusCode;
       if (status == 404) {
-        throw NicoException('Video not found: $id', kind: NicoErrorKind.notFound);
+        throw NicoException(
+          AppStrings.videoNotFound(id),
+          kind: NicoErrorKind.notFound,
+        );
       }
       if (status == 403) {
         throw NicoException(
-          'Niconico blocked the request for this video (HTTP 403). '
-          'The video may be region-restricted or the network is blocked.',
+          AppStrings.niconicoBlockedRequest,
           kind: NicoErrorKind.geoBlocked,
         );
       }
       throw NicoException(
-        'Network error while loading video info: ${error.message ?? error.type.name}',
+        AppStrings.networkErrorLoadingInfo(error.message ?? error.type.name),
         kind: NicoErrorKind.network,
       );
     }
@@ -596,7 +604,9 @@ final class NiconicoService {
       duration = _parseDuration(ldMap['duration']);
       uploadDate = _textOf(ldMap['uploadDate']);
       author = _authorFromLdJson(ldMap);
-      isPrivate = ldMap['isPrivate'] == true || ldMap['isAccessibleForPremium'] == false;
+      isPrivate =
+          ldMap['isPrivate'] == true ||
+          ldMap['isAccessibleForPremium'] == false;
     }
 
     title ??= _metaContent(html, 'og:title');
@@ -657,10 +667,7 @@ final class NiconicoService {
     if (qualities.isEmpty) {
       qualities = _fallbackQualities();
     } else {
-      qualities = _applyDirectStreams(
-        qualities,
-        _asMap(media?['smileInfo']),
-      );
+      qualities = _applyDirectStreams(qualities, _asMap(media?['smileInfo']));
     }
 
     final thumbnail = _normalizeThumbnail(
@@ -682,8 +689,7 @@ final class NiconicoService {
       title: _textOf(video?['title']) ?? page.title ?? id,
       description: _textOf(video?['description']) ?? page.description ?? '',
       thumbnailUrl: thumbnail,
-      durationSeconds:
-          _asInt(video?['duration']) ?? page.durationSeconds ?? 0,
+      durationSeconds: _asInt(video?['duration']) ?? page.durationSeconds ?? 0,
       channelName:
           _textOf(owner?['nickname']) ??
           _textOf(owner?['name']) ??
@@ -804,28 +810,28 @@ final class NiconicoService {
   }
 
   List<NicoQuality> _fallbackQualities() => const <NicoQuality>[
-        NicoQuality(
-          id: '1080',
-          label: 'FHD 1080p',
-          height: 1080,
-          width: 1920,
-          isAvailable: false,
-        ),
-        NicoQuality(
-          id: '720',
-          label: 'HD 720p',
-          height: 720,
-          width: 1280,
-          isAvailable: false,
-        ),
-        NicoQuality(
-          id: '480',
-          label: 'SD 480p',
-          height: 480,
-          width: 854,
-          isAvailable: false,
-        ),
-      ];
+    NicoQuality(
+      id: '1080',
+      label: 'FHD 1080p',
+      height: 1080,
+      width: 1920,
+      isAvailable: false,
+    ),
+    NicoQuality(
+      id: '720',
+      label: 'HD 720p',
+      height: 720,
+      width: 1280,
+      isAvailable: false,
+    ),
+    NicoQuality(
+      id: '480',
+      label: 'SD 480p',
+      height: 480,
+      width: 854,
+      isAvailable: false,
+    ),
+  ];
 
   List<(String, int)> _availableVideos(Map<String, dynamic> domand) {
     final videos = <(String, int)>[];
@@ -1201,13 +1207,41 @@ final class NiconicoService {
   static String _decodeEntities(String value) {
     const amp = '&';
     return value
-        .replaceAll('$amp' 'lt;', '<')
-        .replaceAll('$amp' 'gt;', '>')
-        .replaceAll('$amp' 'quot;', '"')
-        .replaceAll('$amp' '#39;', "'")
-        .replaceAll('$amp' 'apos;', "'")
-        .replaceAll('$amp' 'nbsp;', ' ')
-        .replaceAll('$amp' 'amp;', '&');
+        .replaceAll(
+          '$amp'
+              'lt;',
+          '<',
+        )
+        .replaceAll(
+          '$amp'
+              'gt;',
+          '>',
+        )
+        .replaceAll(
+          '$amp'
+              'quot;',
+          '"',
+        )
+        .replaceAll(
+          '$amp'
+              '#39;',
+          "'",
+        )
+        .replaceAll(
+          '$amp'
+              'apos;',
+          "'",
+        )
+        .replaceAll(
+          '$amp'
+              'nbsp;',
+          ' ',
+        )
+        .replaceAll(
+          '$amp'
+              'amp;',
+          '&',
+        );
   }
 }
 

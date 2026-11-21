@@ -45,7 +45,7 @@ Future<FileAction?> showFileOptionsSheet(
           const SizedBox(height: 4),
           _OptionRow(
             icon: Icons.open_in_new_rounded,
-            title: isText ? 'Open Text' : 'Open',
+            title: isText ? AppStrings.openText : AppStrings.open,
             onTap: () => Navigator.pop(context, FileAction.play),
           ),
           if (isAudio)
@@ -67,7 +67,7 @@ Future<FileAction?> showFileOptionsSheet(
           if (isVideo || isImage)
             _OptionRow(
               icon: Icons.download_rounded,
-              title: 'Save to Gallery',
+              title: AppStrings.saveToGallery,
               onTap: () => Navigator.pop(context, FileAction.saveToGallery),
             ),
           if (isVideo)
@@ -79,7 +79,7 @@ Future<FileAction?> showFileOptionsSheet(
           if (isVideo || isAudio)
             _OptionRow(
               icon: Icons.article_rounded,
-              title: 'Generate transcript',
+              title: AppStrings.generateTranscript,
               onTap: () => Navigator.pop(context, FileAction.transcribe),
             ),
           _OptionRow(

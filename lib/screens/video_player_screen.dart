@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:video_player/video_player.dart';
 
 import '../core/app_colors.dart';
+import '../core/app_strings.dart';
 import '../models/nico_video.dart';
 import '../services/download_service.dart';
 import '../services/preferences_service.dart';
@@ -93,8 +94,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 12),
-            const Text(
-              'Quality',
+            Text(
+              AppStrings.quality,
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
@@ -226,7 +227,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                     Expanded(
                       child: Text(
                         widget.video.channelName.isEmpty
-                            ? 'Niconico'
+                            ? AppStrings.niconico
                             : widget.video.channelName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -303,7 +304,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                     child: ElevatedButton.icon(
                       onPressed: _download,
                       icon: const Icon(Icons.download_rounded, size: 18),
-                      label: const Text('Download this video'),
+                      label:  Text(AppStrings.downloadThisVideo),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.colorPrimary,
                         foregroundColor: Colors.white,
@@ -340,13 +341,13 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                 color: Colors.white, size: 40),
           ),
           const SizedBox(height: 16),
-          const Text(
-            'Preview is unavailable for this video',
+          Text(
+            AppStrings.previewUnavailable,
             style: TextStyle(color: Colors.white70, fontSize: 14),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Download it to watch in HD',
+          Text(
+            AppStrings.downloadForHd,
             style: TextStyle(color: Colors.white38, fontSize: 12),
           ),
         ],
@@ -390,26 +391,26 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
 
   Future<void> _downloadThumbnail() async {
     if (widget.video.thumbnailUrl.isEmpty) {
-      _toast('This video has no thumbnail');
+      _toast(AppStrings.noThumbnail);
       return;
     }
     await widget.downloadService.startThumbnailDownload(widget.video);
     if (!mounted) return;
-    _toast('Thumbnail saved to the downloads');
+    _toast(AppStrings.thumbnailSaved);
   }
 
   Future<void> _downloadTranscript() async {
     final video = widget.video;
-    _toast('Preparing transcript...');
+    _toast(AppStrings.preparingTranscript);
     try {
       final item = await widget.downloadService.transcribeVideo(video);
       if (!mounted) return;
-      _toast('${item.title} saved');
+      _toast(AppStrings.savedTitle(item.title));
     } catch (error) {
       if (!mounted) return;
       _toast(
         error.toString().replaceFirst('Exception: ', '').trim().isEmpty
-            ? 'Could not create the transcript'
+            ? AppStrings.couldNotCreateTranscript
             : error.toString().replaceFirst('Exception: ', '').trim(),
       );
     }
@@ -435,30 +436,30 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             ListTile(
               leading: const Icon(Icons.copy_rounded,
                   color: AppColors.purpleAccent),
-              title: const Text('Copy Video Text'),
+              title:  Text(AppStrings.copyVideoText),
               onTap: () {
                 Clipboard.setData(ClipboardData(text: widget.video.description));
                 Navigator.pop(context);
-                _toast('Description copied');
+                _toast(AppStrings.descriptionCopied);
               },
             ),
             ListTile(
               leading: const Icon(Icons.tag_rounded, color: AppColors.pinkAccent),
-              title: const Text('Copy Hashtag'),
+              title:  Text(AppStrings.copyHashtag),
               onTap: () {
                 final tags =
                     widget.video.tags.map((tag) => '#$tag').join(' ');
                 Clipboard.setData(ClipboardData(text: tags));
                 Navigator.pop(context);
-                _toast('Tags copied');
+                _toast(AppStrings.tagsCopied);
               },
             ),
             ListTile(
               leading: const Icon(Icons.article_rounded,
                   color: AppColors.purpleAccent),
-              title: const Text('Download Transcript'),
-              subtitle: const Text(
-                'Subtitles, comments or video details as text',
+              title:  Text(AppStrings.downloadTranscript),
+              subtitle:  Text(
+                AppStrings.transcriptMenuSubtitle,
                 style: TextStyle(fontSize: 12),
               ),
               onTap: () {
@@ -468,7 +469,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.image_rounded, color: AppColors.pinkAccent),
-              title: const Text('Download Thumbnail'),
+              title:  Text(AppStrings.downloadThumbnail),
               onTap: () {
                 Navigator.pop(context);
                 _downloadThumbnail();
@@ -477,13 +478,13 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             ListTile(
               leading: const Icon(Icons.folder_rounded,
                   color: Color(0xFFF97316)),
-              title: const Text('Copy Download Folder Path'),
+              title:  Text(AppStrings.copyDownloadFolderPath),
               onTap: () {
                 Clipboard.setData(
-                  const ClipboardData(text: 'Internal Storage/NicoVid'),
+                  ClipboardData(text: AppStrings.internalStoragePath),
                 );
                 Navigator.pop(context);
-                _toast('Download folder path copied');
+                _toast(AppStrings.downloadFolderPathCopied);
               },
             ),
             const SizedBox(height: 8),

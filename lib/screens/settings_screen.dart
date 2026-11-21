@@ -9,8 +9,6 @@ import '../services/preferences_service.dart';
 
 const _privacyUrl = 'https://nicovid-app-policy.pages.dev/privacy';
 const _feedbackEmail = 'msaadakram786@gmail.com';
-const _shareText =
-    'NicoVid - save Niconico (nicovideo.jp) videos to your phone. Free and open source.';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -29,12 +27,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  static const List<String> _qualities = [
-    'best',
-    '1080',
-    '720',
-    '480',
-  ];
+  static const List<String> _qualities = ['best', '1080', '720', '480'];
 
   static String _qualityLabel(String id) {
     switch (id) {
@@ -45,12 +38,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
       case '480':
         return 'SD 480p · MP4';
       default:
-        return 'Best quality available';
+        return AppStrings.qualityBestAvailable;
     }
   }
 
-  int get _usedMb => widget.downloadService.history
-      .fold<int>(0, (sum, item) => sum + item.sizeBytes) ~/
+  int get _usedMb =>
+      widget.downloadService.history.fold<int>(
+        0,
+        (sum, item) => sum + item.sizeBytes,
+      ) ~/
       (1024 * 1024);
 
   @override
@@ -64,6 +60,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             _buildHeader(),
             _buildAccountCard(),
+            _sectionLabel(AppStrings.sectionLanguage),
+            _card([
+              _chevronRow(
+                icon: Icons.language_rounded,
+                title: AppStrings.appLanguage,
+                subtitle: widget.preferences.appLanguage.nativeName,
+                onTap: () => _pickAppLanguage(context),
+              ),
+            ]),
             _sectionLabel(AppStrings.settingsDownloadDefaults),
             _card([
               _chevronRow(
@@ -74,28 +79,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               _chevronRow(
                 icon: Icons.music_note_rounded,
-                title: 'Audio quality',
+                title: AppStrings.audioQuality,
                 subtitle:
                     '${widget.preferences.audioQuality} kbps · ${widget.preferences.audioFormat.toUpperCase()}',
                 onTap: () => _pickAudioQuality(context),
               ),
               _switchRow(
                 icon: Icons.auto_awesome_rounded,
-                title: 'Auto-download on paste',
-                subtitle: 'Start saving as soon as a link is parsed',
+                title: AppStrings.settingAutoDownload,
+                subtitle: AppStrings.autoDownloadOnPaste,
                 value: widget.preferences.autoDownload,
-                onChanged: (value) =>
-                    widget.preferences.setAutoDownload(value),
+                onChanged: (value) => widget.preferences.setAutoDownload(value),
               ),
             ]),
             _sectionLabel(AppStrings.settingsTranscripts),
             _card([
               _chevronRow(
                 icon: Icons.translate_rounded,
-                title: 'Source language',
+                title: AppStrings.sourceLanguage,
                 subtitle: widget.preferences.transcriptLanguage == 'en'
-                    ? 'English'
-                    : 'Japanese',
+                    ? AppStrings.languageEnglish
+                    : AppStrings.languageJapanese,
                 onTap: () => _pickLanguage(context),
               ),
             ]),
@@ -104,11 +108,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _chevronRow(
                 icon: Icons.folder_rounded,
                 title: AppStrings.downloadsPathTitle,
-                subtitle: '$_usedMb MB used by NicoVid',
+                subtitle: AppStrings.usedByNicoVid(_usedMb),
                 onTap: () => _toast(AppStrings.settingsDefaultPath),
               ),
             ]),
-            _sectionLabel('SUPPORT & ABOUT'),
+            _sectionLabel(AppStrings.sectionSupportAbout),
             _card([
               _chevronRow(
                 icon: Icons.share_rounded,
@@ -122,7 +126,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               _chevronRow(
                 icon: Icons.feedback_rounded,
-                title: 'Feedback',
+                title: AppStrings.feedback,
                 onTap: () => _openUrl(context, 'mailto:$_feedbackEmail'),
               ),
             ]),
@@ -156,7 +160,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
             const SizedBox(height: 10),
-            const Center(
+            Center(
               child: Text(
                 AppStrings.appVersion,
                 style: TextStyle(
@@ -174,10 +178,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildHeader() {
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, 14),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
       child: Text(
-        'Settings',
+        AppStrings.settings,
         style: TextStyle(
           fontSize: 27,
           fontWeight: FontWeight.w800,
@@ -197,7 +201,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           color: AppColors.forest,
           borderRadius: BorderRadius.all(Radius.circular(22)),
         ),
-        child: const Row(
+        child: Row(
           children: [
             Expanded(
               child: Column(
@@ -205,7 +209,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Niconico',
+                    AppStrings.platformNiconico,
                     style: TextStyle(
                       fontSize: 16.5,
                       fontWeight: FontWeight.w800,
@@ -215,7 +219,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   SizedBox(height: 2),
                   Text(
-                    'Public videos · No account connected',
+                    AppStrings.noAccountConnected,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
@@ -237,10 +241,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 10.5,
           fontWeight: FontWeight.w800,
-          letterSpacing: 1.6,
+          letterSpacing: AppStrings.labelLetterSpacing(1.6),
           color: AppColors.textMuted,
         ),
       ),
@@ -289,8 +293,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 color: iconBackground ?? AppColors.sage,
                 borderRadius: BorderRadius.circular(13),
               ),
-              child: Icon(icon,
-                  size: 19, color: iconColor ?? AppColors.forest),
+              child: Icon(icon, size: 19, color: iconColor ?? AppColors.forest),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -321,8 +324,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded,
-                size: 20, color: AppColors.grey),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: AppColors.grey,
+            ),
           ],
         ),
       ),
@@ -376,17 +382,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
           ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-          ),
+          Switch(value: value, onChanged: onChanged),
         ],
       ),
     );
   }
 
   Future<void> _share(BuildContext context) async {
-    await SharePlus.instance.share(ShareParams(text: _shareText));
+    await SharePlus.instance.share(ShareParams(text: AppStrings.shareText));
   }
 
   Future<void> _openUrl(BuildContext context, String url) async {
@@ -397,7 +400,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text('Open $url')));
+          ..showSnackBar(SnackBar(content: Text(AppStrings.openUrl(url))));
       }
     }
   }
@@ -432,8 +435,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 trailing: quality == widget.preferences.defaultQualityId
-                    ? const Icon(Icons.check_circle_rounded,
-                        color: AppColors.forest)
+                    ? const Icon(
+                        Icons.check_circle_rounded,
+                        color: AppColors.forest,
+                      )
                     : null,
                 onTap: () => Navigator.pop(context, quality),
               ),
@@ -468,17 +473,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
-              'Audio bitrate',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            Text(
+              AppStrings.audioBitrate,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             for (final quality in options)
               ListTile(
                 title: Text('$quality kbps'),
                 trailing: quality == widget.preferences.audioQuality
-                    ? const Icon(Icons.check_circle_rounded,
-                        color: AppColors.forest)
+                    ? const Icon(
+                        Icons.check_circle_rounded,
+                        color: AppColors.forest,
+                      )
                     : null,
                 onTap: () => Navigator.pop(context, quality),
               ),
@@ -512,20 +519,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
-              'Spoken language',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            Text(
+              AppStrings.spokenLanguage,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
-            for (final entry in const [
-              ('ja', 'Japanese'),
-              ('en', 'English'),
+            for (final entry in [
+              ('ja', AppStrings.languageJapanese),
+              ('en', AppStrings.languageEnglish),
             ])
               ListTile(
                 title: Text(entry.$2),
                 trailing: entry.$1 == widget.preferences.transcriptLanguage
-                    ? const Icon(Icons.check_circle_rounded,
-                        color: AppColors.forest)
+                    ? const Icon(
+                        Icons.check_circle_rounded,
+                        color: AppColors.forest,
+                      )
                     : null,
                 onTap: () => Navigator.pop(context, entry.$1),
               ),
@@ -536,6 +545,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (selected == null) return;
     await widget.preferences.setTranscriptLanguage(selected);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _pickAppLanguage(BuildContext context) async {
+    final selected = await showModalBottomSheet<AppLanguage>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            Container(
+              width: 42,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.outline,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              AppStrings.appLanguage,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            for (final language in AppLanguage.values)
+              ListTile(
+                title: Text(language.nativeName),
+                subtitle: Text(
+                  language == AppLanguage.japanese
+                      ? AppStrings.continueInJapanese
+                      : AppStrings.continueInEnglish,
+                ),
+                trailing: language == widget.preferences.appLanguage
+                    ? const Icon(
+                        Icons.check_circle_rounded,
+                        color: AppColors.forest,
+                      )
+                    : null,
+                onTap: () => Navigator.pop(context, language),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (selected == null) return;
+    await widget.preferences.setAppLanguage(selected);
     if (mounted) setState(() {});
   }
 

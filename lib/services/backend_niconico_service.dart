@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 
 import '../models/nico_video.dart';
+import '../core/app_strings.dart';
 
 /// Client for the NicoVid backend (https://api.downforge.me).
 ///
@@ -14,7 +15,7 @@ import '../models/nico_video.dart';
 /// - final file via `GET /download/:filename` (Range supported, short TTL)
 class BackendNiconicoService {
   BackendNiconicoService({Dio? dio, this.baseUrl = defaultBaseUrl})
-      : _dio = dio ?? Dio();
+    : _dio = dio ?? Dio();
 
   static const String defaultBaseUrl = 'https://api.downforge.me';
 
@@ -37,8 +38,7 @@ class BackendNiconicoService {
     final data = _map(_asMap(json?['data']));
     if (data == null) {
       throw BackendException(
-        'The server returned video details we could not read. '
-        "HTTP ${response.statusCode}.",
+        AppStrings.serverVideoDetailsUnreadable(response.statusCode ?? 0),
       );
     }
     return BackendVideoInfo.fromJson(data, sourceUrl: url);
@@ -65,7 +65,7 @@ class BackendNiconicoService {
     );
     final jobId = _jobId(response.data);
     if (jobId == null) {
-      _throwJobError(response.data, 'video download');
+      _throwJobError(response.data, AppStrings.videoDownloadRequest);
     }
     return jobId;
   }
@@ -77,15 +77,13 @@ class BackendNiconicoService {
   }) async {
     final response = await _dio.post<dynamic>(
       '$baseUrl/api/niconico/audio',
-      data: <String, dynamic>{
-        'url': url,
-        'format': format,
-        'quality': quality,
-      },
+      data: <String, dynamic>{'url': url, 'format': format, 'quality': quality},
       options: Options(headers: _headers),
     );
     final jobId = _jobId(response.data);
-    if (jobId == null) _throwJobError(response.data, 'audio download');
+    if (jobId == null) {
+      _throwJobError(response.data, AppStrings.audioDownloadRequest);
+    }
     return jobId;
   }
 
@@ -104,20 +102,24 @@ class BackendNiconicoService {
       options: Options(headers: _headers),
     );
     final jobId = _jobId(response.data);
-    if (jobId == null) _throwJobError(response.data, 'transcription');
+    if (jobId == null) {
+      _throwJobError(response.data, AppStrings.transcriptionRequest);
+    }
     return jobId;
   }
 
   Future<BackendJob> getJob(String jobId) async {
     final response = await _dio.get<dynamic>(
       '$baseUrl/api/job/$jobId',
-      options: Options(headers: const <String, String>{
-        'Accept': 'application/json',
-      }),
+      options: Options(
+        headers: const <String, String>{'Accept': 'application/json'},
+      ),
     );
     final data = _map(_asMap(_unwrap(response.data)?['data']));
     if (data == null) {
-      throw BackendException('Could not poll the job. HTTP ${response.statusCode}.');
+      throw BackendException(
+        '${AppStrings.couldNotPollJob} HTTP ${response.statusCode}.',
+      );
     }
     return BackendJob.fromJson(data);
   }
@@ -125,13 +127,15 @@ class BackendNiconicoService {
   Future<BackendJobResult> getJobResult(String jobId) async {
     final response = await _dio.get<dynamic>(
       '$baseUrl/api/job/$jobId/result',
-      options: Options(headers: const <String, String>{
-        'Accept': 'application/json',
-      }),
+      options: Options(
+        headers: const <String, String>{'Accept': 'application/json'},
+      ),
     );
     final data = _map(_asMap(_unwrap(response.data)?['data']));
     if (data == null) {
-      throw BackendException('Could not read the job result. HTTP ${response.statusCode}.');
+      throw BackendException(
+        '${AppStrings.couldNotReadJobResult} HTTP ${response.statusCode}.',
+      );
     }
     return BackendJobResult.fromJson(data);
   }
@@ -149,7 +153,7 @@ class BackendNiconicoService {
         throw const BackendCanceledException();
       }
       if (DateTime.now().isAfter(deadline)) {
-        throw const BackendException('The server job timed out after 30 minutes.');
+        throw BackendException(AppStrings.serverJobTimedOut);
       }
       final job = await getJob(jobId);
       onProgress?.call(job);
@@ -157,14 +161,12 @@ class BackendNiconicoService {
         case BackendJobStatus.completed:
           final result = await getJobResult(jobId);
           if (result.hasFailed) {
-            throw BackendException(result.error ?? 'The server reported a failure.');
+            throw BackendException(AppStrings.serverReportedFailure);
           }
           return result;
         case BackendJobStatus.failed:
           throw BackendException(
-            job.error?.isNotEmpty == true
-                ? 'The server failed to process the video: ${job.error}'
-                : 'The server failed to process the video.',
+            AppStrings.serverFailedToProcessVideo(job.error),
           );
         case BackendJobStatus.canceled:
           throw const BackendCanceledException();
@@ -193,7 +195,9 @@ class BackendNiconicoService {
       data is Map<String, dynamic> ? data : (data is Map ? data : null);
 
   static Map<String, dynamic>? _map(dynamic value) =>
-      value is Map<String, dynamic> ? value : (value is Map ? Map<String, dynamic>.from(value) : null);
+      value is Map<String, dynamic>
+      ? value
+      : (value is Map ? Map<String, dynamic>.from(value) : null);
 
   static Map<String, dynamic>? _asMap(dynamic value) => _map(value);
 
@@ -206,9 +210,7 @@ class BackendNiconicoService {
   Never _throwJobError(dynamic responseData, String what) {
     final map = _map(_unwrap(responseData)?['error']);
     final message = map?['message']?.toString();
-    throw BackendException(
-      message ?? 'The server rejected the $what request.',
-    );
+    throw BackendException(AppStrings.serverRejectedRequest(what, message));
   }
 }
 
@@ -369,22 +371,22 @@ class BackendVideoInfo {
   final List<BackendVideoFormat> formats;
 
   NicoVideoInfo toNicoVideoInfo() => NicoVideoInfo(
-        id: id,
-        title: title,
-        description: description,
-        thumbnailUrl: thumbnailUrl,
-        durationSeconds: durationSeconds,
-        channelName: channelName.isNotEmpty ? channelName : uploader,
-        channelId: '',
-        registeredAt: null,
-        viewCount: viewCount,
-        commentCount: 0,
-        likeCount: 0,
-        tags: const [],
-        qualities: formats.map((f) => f.toNicoQuality()).toList(),
-        sourceUrl: sourceUrl,
-        isLive: false,
-      );
+    id: id,
+    title: title,
+    description: description,
+    thumbnailUrl: thumbnailUrl,
+    durationSeconds: durationSeconds,
+    channelName: channelName.isNotEmpty ? channelName : uploader,
+    channelId: '',
+    registeredAt: null,
+    viewCount: viewCount,
+    commentCount: 0,
+    likeCount: 0,
+    tags: const [],
+    qualities: formats.map((f) => f.toNicoQuality()).toList(),
+    sourceUrl: sourceUrl,
+    isLive: false,
+  );
 
   factory BackendVideoInfo.fromJson(
     Map<String, dynamic> json, {
@@ -394,9 +396,7 @@ class BackendVideoInfo {
     final formats = <BackendVideoFormat>[];
     if (rawFormats is List) {
       for (final item in rawFormats) {
-        final map = item is Map
-            ? Map<String, dynamic>.from(item)
-            : null;
+        final map = item is Map ? Map<String, dynamic>.from(item) : null;
         if (map == null) continue;
         final format = BackendVideoFormat.fromJson(map);
         if (format.height != null) formats.add(format);
@@ -408,7 +408,7 @@ class BackendVideoInfo {
     final viewCount = (json['viewCount'] as num?)?.toInt() ?? 0;
     return BackendVideoInfo(
       id: (json['id'] ?? '').toString(),
-      title: (json['title'] ?? 'Video').toString(),
+      title: (json['title'] ?? AppStrings.typeVideo).toString(),
       sourceUrl: sourceUrl,
       durationSeconds: (json['duration'] is int)
           ? json['duration'] as int
@@ -482,5 +482,5 @@ class BackendException implements Exception {
 class BackendCanceledException implements Exception {
   const BackendCanceledException();
   @override
-  String toString() => 'The download was canceled.';
+  String toString() => AppStrings.downloadCanceled;
 }
