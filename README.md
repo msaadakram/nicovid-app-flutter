@@ -22,9 +22,10 @@ No login, no account, no desktop software.
   — from the download screen, a saved file, or the Transcripts tab — and always
   come from `api.downforge.me`, which returns the full transcript; there is no
   on-device substitute
-- 📊 **Live download progress** — downloaded, remaining, speed and an honest ETA
-  with a rolling speed window, plus a real *server processing* phase
-  (`api.downforge.me` jobs report a percentage, never fake bytes)
+- 📊 **Live download progress** — every active job appears in the Downloads list
+  with downloaded, remaining, speed and an honest ETA from a rolling speed
+  window, plus a real *server processing* phase (`api.downforge.me` jobs report
+  a percentage, never fake bytes)
 - ⛔ **Cancel anywhere** — the cancel token also hits the transfer phase, so
   stopping a job neither keeps streaming nor leaves `.part` files behind
 
@@ -54,8 +55,9 @@ No login, no account, no desktop software.
 **Design system:** forest `#182B27`, lime `#D2F382`, warm canvas `#F4F6F3`,
 Fraunces (display) + Plus Jakarta Sans (UI) with a platform CJK fallback for
 Japanese copy. Full mockups and the design deck live in `store/ui/`
-(12 golden-rendered screens — including the language picker and the Japanese
-home/settings screens — a contact sheet, and a 13-page PDF).
+(13 golden-rendered screens — including the language picker, the Japanese
+home/settings screens, and the all-active-downloads list — a contact sheet, and
+a 14-page PDF).
 
 ```bash
 python3 tool/build_deliverables.py   # regenerate store/ui from test/goldens
@@ -104,7 +106,7 @@ lib/
 android/                     # applicationId com.nicovid.downloader
 store/                       # Play Store listing artwork (icons)
 tool/                        # store/ui deliverables generator
-test/                        # unit + widget tests (82 cases)
+test/                        # unit + widget tests (84 cases)
 ```
 
 ## Privacy

@@ -2,7 +2,7 @@ name: nicovid
 description: "NicoVid - Niconico video downloader for Android."
 publish_to: 'none'
 
-version: 1.2.0+12
+version: 1.2.1+13
 
 environment:
   sdk: ^3.13.4

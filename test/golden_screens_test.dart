@@ -11,6 +11,7 @@ import 'package:nicovid/models/download_item.dart';
 import 'package:nicovid/models/nico_video.dart';
 import 'package:nicovid/screens/download_options_screen.dart';
 import 'package:nicovid/screens/download_progress_screen.dart';
+import 'package:nicovid/screens/downloads_screen.dart';
 import 'package:nicovid/screens/transcript_reader_screen.dart';
 import 'package:nicovid/screens/video_unavailable_screen.dart';
 import 'package:nicovid/services/backend_niconico_service.dart';
@@ -453,7 +454,54 @@ This narrow lane has been unchanged for over two hundred years.
     );
   });
 
+  testWidgets('13 downloads list with every active job', (tester) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
+    final preferences = await PreferencesService.load();
+    final service = _StaticDownloadService(<DownloadProgress>[
+      DownloadProgress(
+        id: 'active-video',
+        title: 'A walk through Kyoto',
+        receivedBytes: 37 * 1024 * 1024,
+        totalBytes: 100 * 1024 * 1024,
+        status: DownloadStatus.downloading,
+        speedBytesPerSecond: 5 * 1024 * 1024,
+        videoId: 'sm12345678',
+      ),
+      DownloadProgress(
+        id: 'active-audio',
+        title: 'Weekend Journal — Session 04',
+        receivedBytes: 0,
+        totalBytes: 0,
+        status: DownloadStatus.processing,
+        serverProcessing: true,
+        serverProgress: 42,
+        videoId: 'sm87654321',
+        isAudio: true,
+      ),
+    ]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: DownloadsScreen(
+            preferences: preferences,
+            downloadService: service,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await expectLater(
+      find.byType(DownloadsScreen),
+      matchesGoldenFile('goldens/13_active_downloads.png'),
+    );
+  });
 }
 
 const _progressVideo = NicoVideoInfo(
@@ -480,6 +528,18 @@ const _progressVideo = NicoVideoInfo(
   ],
   sourceUrl: 'https://www.nicovideo.jp/watch/sm12345678',
 );
+
+class _StaticDownloadService extends DownloadService {
+  _StaticDownloadService(this.jobs);
+
+  final List<DownloadProgress> jobs;
+
+  @override
+  List<DownloadProgress> get activeDownloads => List.unmodifiable(jobs);
+
+  @override
+  List<DownloadItem> get history => const <DownloadItem>[];
+}
 
 /// Returns a finished transcript without touching the network.
 class _FakeBackend extends BackendNiconicoService {

@@ -52,6 +52,8 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           job.status.index,
           job.receivedBytes,
           job.totalBytes,
+          job.speedBytesPerSecond.round(),
+          job.serverProcessing,
           job.serverProgress.clamp(0, 99).round(),
           job.serverReceivedBytes,
           job.serverTotalBytes,
@@ -378,29 +380,39 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   Widget _buildActiveSection() {
     final jobs = widget.downloadService.activeDownloads;
     if (jobs.isEmpty) return const SizedBox.shrink();
-    final job = jobs.first;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+          child: Text(
+            AppStrings.activeDownloadsLabel,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: AppStrings.labelLetterSpacing(1.8),
+              color: AppColors.textMuted,
+            ),
+          ),
+        ),
+        for (final job in jobs) _buildActiveJobCard(job),
+      ],
+    );
+  }
+
+  Widget _buildActiveJobCard(DownloadProgress job) {
     final fraction = job.progress;
     final downloaded = job.downloadedBytes;
     final total = job.knownTotalBytes;
     final remaining = job.remainingBytes;
-    final speed = job.speedBytesPerSecond;
-    final server = job.serverProcessing;
-    final percent = job.percent;
-
-    String eta;
-    if (server) {
-      eta = AppStrings.serverFetchingMuxing;
-    } else if (speed > 0 && remaining > 0) {
-      final seconds = (remaining / speed).ceil();
-      eta = AppStrings.speedAndEta(formatSpeed(speed), _shortDuration(seconds));
-    } else if (speed > 0) {
-      eta = formatSpeed(speed);
-    } else {
-      eta = AppStrings.startingTransfer;
-    }
+    final details = <String>[
+      job.isAudio ? 'MP3' : 'MP4',
+      if ((job.videoId ?? '').isNotEmpty) job.videoId!,
+    ].join(' · ');
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Material(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(20),
@@ -416,9 +428,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        server
-                            ? AppStrings.serverProcessingPercent(percent)
-                            : AppStrings.downloadingPercent(percent),
+                        _activeStatusLabel(job),
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
@@ -435,7 +445,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       icon: const Icon(Icons.close_rounded, size: 15),
-                      label:  Text(
+                      label: Text(
                         AppStrings.cancel,
                         style: TextStyle(
                           fontSize: 12,
@@ -456,15 +466,17 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                     color: AppColors.ink,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'MP4 · ${job.videoId ?? ''}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textColorLight,
+                if (details.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    details,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textColorLight,
+                    ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 10),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
@@ -507,7 +519,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  eta,
+                  _activeEta(job),
                   style: const TextStyle(
                     fontSize: 11,
                     color: AppColors.textMuted,
@@ -520,6 +532,53 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         ),
       ),
     );
+  }
+
+  static String _activeStatusLabel(DownloadProgress job) {
+    switch (job.status) {
+      case DownloadStatus.queued:
+        return AppStrings.statusQueued;
+      case DownloadStatus.paused:
+        return AppStrings.paused;
+      case DownloadStatus.processing:
+        return job.serverProcessing
+            ? AppStrings.serverProcessingPercent(job.percent)
+            : AppStrings.processing;
+      case DownloadStatus.downloading:
+        return AppStrings.downloadingPercent(job.percent);
+      case DownloadStatus.completed:
+        return AppStrings.statusDownloadCompleted;
+      case DownloadStatus.failed:
+        return AppStrings.statusDownloadFailed;
+      case DownloadStatus.canceled:
+        return AppStrings.statusDownloadCanceled;
+    }
+  }
+
+  static String _activeEta(DownloadProgress job) {
+    if (job.status == DownloadStatus.queued) {
+      return AppStrings.statusQueued;
+    }
+    if (job.status == DownloadStatus.paused) {
+      return AppStrings.paused;
+    }
+    if (job.status == DownloadStatus.processing) {
+      return job.serverProcessing
+          ? AppStrings.serverFetchingMuxing
+          : AppStrings.processing;
+    }
+
+    final speed = job.speedBytesPerSecond;
+    final remaining = job.remainingBytes;
+    if (speed > 0 && remaining > 0) {
+      final seconds = (remaining / speed).ceil();
+      return AppStrings.speedAndEta(
+        formatSpeed(speed),
+        _shortDuration(seconds),
+      );
+    }
+    if (speed > 0) return formatSpeed(speed);
+    return AppStrings.startingTransfer;
   }
 
   static String _shortDuration(int seconds) =>

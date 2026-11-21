@@ -40,6 +40,7 @@ TITLES = {
     "10_download_complete.png": "Download complete · transcript ready",
     "11_home_japanese.png": "Home — Japanese",
     "12_settings_japanese.png": "Settings — Japanese",
+    "13_active_downloads.png": "Downloads — all active jobs live",
 }
 
 

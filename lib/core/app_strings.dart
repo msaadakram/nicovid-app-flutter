@@ -163,6 +163,8 @@ class AppStrings {
       _t('$mb MB\non device', '$mb MB\n端末内');
   static String get searchDownloads => _t('Search downloads', 'ダウンロードを検索');
   static String activeCount(int count) => _t('Active $count', '進行中 $count');
+  static String get activeDownloadsLabel =>
+      _t('ACTIVE DOWNLOADS', '実行中のダウンロード');
   static String get serverFetchingMuxing =>
       _t('Fetching + muxing on the server', 'サーバーで取得と映像化中');
   static String get startingTransfer => _t('Starting…', '開始中…');
@@ -267,7 +269,7 @@ class AppStrings {
   static String get moreAppName => _t('More Apps', '他のアプリ');
   static String get privacyPolicy => _t('Privacy Policy', 'プライバシーポリシー');
   static String get termsOfService => _t('Terms of Service', '利用規約');
-  static String get appVersion => _t('Version 1.2.0', 'バージョン 1.2.0');
+  static String get appVersion => _t('Version 1.2.1', 'バージョン 1.2.1');
   static String get settingsDownloadDefaults =>
       _t('DOWNLOAD DEFAULTS', 'ダウンロードの既定値');
   static String get sectionLanguage => _t('LANGUAGE', '言語');
