@@ -167,14 +167,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             right: 14,
             child: Column(
               children: [
-                _CircleButton(
-                  icon: widget.preferences != null &&
-                          widget.preferences!.isInWatchlist(widget.video.id)
-                      ? Icons.bookmark_rounded
-                      : Icons.bookmark_border_rounded,
-                  onTap: _toggleWatchlist,
-                ),
-                const SizedBox(height: 14),
                 if (_playableQualities.isNotEmpty)
                   _CircleButton(
                     label: _selectedQualityLabel,
@@ -517,16 +509,6 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
     final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
     return '$minutes:$seconds';
-  }
-
-  Future<void> _toggleWatchlist() async {
-    final preferences = widget.preferences;
-    if (preferences == null) return;
-    final wasSaved = preferences.isInWatchlist(widget.video.id);
-    await preferences.toggleWatchlist(widget.video);
-    if (!mounted) return;
-    _toast(wasSaved ? 'Removed from watchlist' : 'Saved to watchlist');
-    setState(() {});
   }
 
   void _toast(String message) {

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nicovid/app.dart';
 import 'package:nicovid/services/download_service.dart';
@@ -59,9 +58,5 @@ void main() {
     await tester.tap(find.text('Home').first);
     await tester.pumpAndSettle();
     expect(find.text('Keep what you love.'), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.bookmark_rounded));
-    await tester.pumpAndSettle();
-    expect(find.text('Your watchlist is empty'), findsOneWidget);
   });
 }

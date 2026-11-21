@@ -14,8 +14,6 @@ class MediaPreviewCard extends StatelessWidget {
     this.onAudio,
     this.onThumbnail,
     this.onTranscript,
-    this.isSavedToWatchlist = false,
-    this.onToggleWatchlist,
   });
 
   final NicoVideoInfo video;
@@ -25,12 +23,6 @@ class MediaPreviewCard extends StatelessWidget {
   final VoidCallback? onAudio;
   final VoidCallback? onThumbnail;
   final VoidCallback? onTranscript;
-
-  /// Whether this video is in the user's watchlist.
-  final bool isSavedToWatchlist;
-
-  /// Toggle watchlist membership (ignores taps when null).
-  final VoidCallback? onToggleWatchlist;
 
   bool get _canPlay => qualities.any(
         (q) => (q.videoUrl ?? '').trim().isNotEmpty,
@@ -52,31 +44,6 @@ class MediaPreviewCard extends StatelessWidget {
         children: [
           Stack(
             children: [
-              if (onToggleWatchlist != null)
-                Positioned(
-                  top: 10,
-                  left: 10,
-                  child: InkWell(
-                    onTap: onToggleWatchlist,
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.46),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Icon(
-                        isSavedToWatchlist
-                            ? Icons.bookmark_rounded
-                            : Icons.bookmark_border_rounded,
-                        size: 19,
-                        color: isSavedToWatchlist
-                            ? AppColors.lime
-                            : Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
               ClipRRect(
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
                 child: AspectRatio(

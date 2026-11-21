@@ -1,11 +1,8 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../models/nico_video.dart';
 
-/// Persisted app state: settings, watchlist and parse history.
+/// Persisted app state: settings and parse history.
 class PreferencesService extends ChangeNotifier {
   PreferencesService._(this._prefs);
 
@@ -17,7 +14,6 @@ class PreferencesService extends ChangeNotifier {
   static const String _keyAudioQuality = 'audio_quality';
   static const String _keyAutoTranscribe = 'auto_transcribe';
   static const String _keyTranscriptLanguage = 'transcript_language';
-  static const String _keyWatchlist = 'watchlist';
   static const String _keyHistory = 'parse_history';
   static const String _keyOnboarded = 'onboarded';
 
@@ -68,37 +64,6 @@ class PreferencesService extends ChangeNotifier {
 
   Future<void> setDefaultQuality(String value) async {
     await _prefs.setString(_keyDefaultQuality, value);
-    notifyListeners();
-  }
-
-  List<NicoVideoInfo> get watchlist {
-    final raw = _prefs.getStringList(_keyWatchlist) ?? const [];
-    final items = <NicoVideoInfo>[];
-    for (final entry in raw) {
-      try {
-        items.add(NicoVideoInfo.fromRawJson(entry));
-      } catch (_) {
-        continue;
-      }
-    }
-    return items;
-  }
-
-  bool isInWatchlist(String videoId) =>
-      watchlist.any((item) => item.id == videoId);
-
-  Future<void> toggleWatchlist(NicoVideoInfo video) async {
-    final items = watchlist;
-    final index = items.indexWhere((item) => item.id == video.id);
-    if (index >= 0) {
-      items.removeAt(index);
-    } else {
-      items.insert(0, video);
-    }
-    await _prefs.setStringList(
-      _keyWatchlist,
-      items.map((item) => jsonEncode(item.toJson())).toList(),
-    );
     notifyListeners();
   }
 

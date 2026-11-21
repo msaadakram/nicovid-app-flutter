@@ -32,7 +32,7 @@ No login, no account, no desktop software.
 - 💬 **Transcripts / timed text** saved as readable text next to the video
 - 🔊 **1-tap MP3 audio extraction** (FFmpeg)
 - 🖼 **Thumbnail saving** for cover art
-- 📚 **Watchlist**, download history, in-app offline player
+- 📚 **Download history** and an in-app offline player
 - 🔒 **Private by design** — no accounts, no analytics/ads SDKs, all data stays on-device
 
 ## Screens
@@ -45,13 +45,12 @@ No login, no account, no desktop software.
 | Downloads — filter chips, search, active jobs, file actions | `lib/screens/downloads_screen.dart` |
 | Transcripts — library, search, export; dedicated reader | `lib/screens/transcripts_screen.dart`, `lib/screens/transcript_reader_screen.dart` |
 | Settings — account, defaults, storage meter | `lib/screens/settings_screen.dart` |
-| Watchlist — saved for later (home header bookmark) | `lib/screens/watchlist_screen.dart` |
 | Video unavailable — full-page error state | `lib/screens/video_unavailable_screen.dart` |
 
 **Design system:** forest `#182B27`, lime `#D2F382`, warm canvas `#F4F6F3`,
 Fraunces (display) + Plus Jakarta Sans (UI). Full mockups and the design deck
-live in `store/ui/` (10 golden-rendered screens, a contact sheet, and an
-11-page PDF).
+live in `store/ui/` (9 golden-rendered screens, a contact sheet, and a
+10-page PDF).
 
 ```bash
 python3 tool/build_deliverables.py   # regenerate store/ui from test/goldens
@@ -99,7 +98,7 @@ lib/
 android/                     # applicationId com.nicovid.downloader
 store/                       # Play Store listing artwork (icons)
 tool/                        # store/ui deliverables generator
-test/                        # unit + widget tests (80 cases)
+test/                        # unit + widget tests (76 cases)
 ```
 
 ## Privacy
@@ -107,7 +106,7 @@ test/                        # unit + widget tests (80 cases)
 NicoVid collects **nothing**. Requests go directly to nicovideo.jp; when a video
 can't be resolved from the device the watch URL is sent to `api.downforge.me`,
 which answers with media details and a download link — no personal data, no
-accounts, no identifiers. Watchlist, history and settings live in on-device
-storage only. Full policy:
+accounts, no identifiers. History and settings live in on-device storage
+only. Full policy:
 `https://nicovid-app-policy.pages.dev/privacy` (see also
 [nicovid-app-policy](https://github.com/msaadakram/nicovid-app-policy)).

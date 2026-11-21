@@ -19,11 +19,8 @@ class AppStrings {
   static const String platformNiconicoSub = 'Videos';
   static const String platformLive = 'Live';
   static const String platformLiveSub = 'Streaming';
-  static const String platformWatchlist = 'Watchlist';
-  static const String platformWatchlistSub = 'Saved';
 
   static const String navHome = 'Home';
-  static const String navStatus = 'Watchlist';
   static const String navDownloads = 'Downloads';
 
   static const String easyToDownload = 'Easy to Download';
@@ -173,7 +170,6 @@ class AppStrings {
   static const String privacyTerms = 'Privacy & terms';
   static const String helpSupport = 'Help & support';
 
-  static const String watchlistSavedVideos = 'saved videos';
 
   static const String downloadDetails = 'Download details';
   static const String fileName = 'File name';

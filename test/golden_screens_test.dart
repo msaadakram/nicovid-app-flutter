@@ -12,7 +12,6 @@ import 'package:nicovid/screens/download_options_screen.dart';
 import 'package:nicovid/screens/download_progress_screen.dart';
 import 'package:nicovid/screens/transcript_reader_screen.dart';
 import 'package:nicovid/screens/video_unavailable_screen.dart';
-import 'package:nicovid/screens/watchlist_screen.dart';
 import 'package:nicovid/services/backend_niconico_service.dart';
 import 'package:nicovid/services/download_service.dart';
 import 'package:nicovid/services/niconico_service.dart';
@@ -220,37 +219,6 @@ This narrow lane has been unchanged for over two hundred years.
     await expectLater(
       find.byType(TranscriptReaderScreen),
       matchesGoldenFile('goldens/06_transcript_reader.png'),
-    );
-  });
-
-  testWidgets('08 watchlist', (tester) async {
-    tester.view.physicalSize = size;
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    final preferences = await PreferencesService.load();
-    await tester.pumpWidget(
-      Builder(
-        builder: (context) {
-          return MaterialApp(
-            theme: AppTheme.light(),
-            home: Scaffold(
-              backgroundColor: const Color(0xFFF4F6F3),
-              body: WatchlistScreen(
-                preferences: preferences,
-                niconicoService: NiconicoService(),
-                downloadService: DownloadService(),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-    await tester.pumpAndSettle();
-    await expectLater(
-      find.byType(WatchlistScreen),
-      matchesGoldenFile('goldens/08_watchlist.png'),
     );
   });
 

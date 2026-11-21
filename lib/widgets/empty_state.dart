@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 
 /// Shared empty state: icon in a tinted disc, bold title, muted message.
-/// Used by downloads, watchlist and any other list screens.
+/// Used by downloads and any other list screens.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,

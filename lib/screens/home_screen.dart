@@ -15,7 +15,6 @@ import '../widgets/media_preview_card.dart';
 import 'download_progress_screen.dart';
 import 'video_player_screen.dart';
 import 'video_unavailable_screen.dart';
-import 'watchlist_screen.dart';
 import 'download_options_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -288,17 +287,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _toast('Thumbnail saved to the downloads');
   }
 
-  /// Save/remove the currently previewed video in the watchlist.
-  Future<void> _toggleWatchlist() async {
-    final video = _video;
-    if (video == null) return;
-    final wasSaved = widget.preferences.isInWatchlist(video.id);
-    await widget.preferences.toggleWatchlist(video);
-    if (!mounted) return;
-    _toast(wasSaved ? 'Removed from watchlist' : 'Saved to watchlist');
-    setState(() {});
-  }
-
   Future<void> _downloadTranscript() async {
     final video = _video;
     if (video == null) return;
@@ -422,9 +410,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       onAudio: _openDownloadOptions,
                       onThumbnail: _downloadThumbnail,
                       onTranscript: _downloadTranscript,
-                      isSavedToWatchlist: widget.preferences
-                          .isInWatchlist(_video!.id),
-                      onToggleWatchlist: _toggleWatchlist,
                     ),
                   if (_error != null) _buildErrorCard(),
                   _buildRecentHeader(),
@@ -501,20 +486,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
-          ),
-          IconButton(
-            tooltip: AppStrings.platformWatchlist,
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(
-                builder: (_) => WatchlistScreen(
-                  preferences: widget.preferences,
-                  niconicoService: widget.niconicoService,
-                  downloadService: widget.downloadService,
-                ),
-              ),
-            ),
-            icon: const Icon(Icons.bookmark_rounded, color: AppColors.forest),
           ),
           IconButton(
             tooltip: AppStrings.settings,

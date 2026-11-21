@@ -35,7 +35,6 @@ TITLES = {
     "05_download_options.png": "Download options",
     "06_transcript_reader.png": "Transcript reader",
     "07_video_unavailable.png": "Video unavailable",
-    "08_watchlist.png": "Watchlist",
     "09_download_progress.png": "Download progress",
     "10_download_complete.png": "Download complete · transcript ready",
 }
