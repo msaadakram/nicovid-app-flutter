@@ -5,7 +5,6 @@ import '../core/app_strings.dart';
 import '../services/download_service.dart';
 import '../services/niconico_service.dart';
 import '../services/preferences_service.dart';
-import '../services/transcript_service.dart';
 import 'downloads_screen.dart';
 import 'home_screen.dart';
 import 'settings_screen.dart';
@@ -17,14 +16,12 @@ class HomeShell extends StatefulWidget {
     required this.preferences,
     required this.niconicoService,
     required this.downloadService,
-    this.transcriptService,
     this.initialUrl,
   });
 
   final PreferencesService preferences;
   final NiconicoService niconicoService;
   final DownloadService downloadService;
-  final TranscriptService? transcriptService;
   final String? initialUrl;
 
   @override
@@ -51,7 +48,6 @@ class HomeShellState extends State<HomeShell> {
             niconicoService: widget.niconicoService,
             downloadService: widget.downloadService,
             onOpenTab: goToTab,
-            transcriptService: widget.transcriptService,
             initialUrl: widget.initialUrl,
           ),
           DownloadsScreen(

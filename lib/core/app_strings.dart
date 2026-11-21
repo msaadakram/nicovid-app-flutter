@@ -175,9 +175,6 @@ class AppStrings {
   static const String fileName = 'File name';
   static const String location = 'Location';
   static const String connection = 'Connection';
-  static const String transcriptQueued = 'Transcript queued';
-  static const String transcriptQueuedSub =
-      'Starts automatically when the video is saved.';
   static const String leavePageCaption = 'You can leave this page while downloading.';
   static const String backgroundDownload = 'Background download';
 }

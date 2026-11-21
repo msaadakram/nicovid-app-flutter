@@ -181,7 +181,7 @@ void main() {
       expect(service.progressFor(jobId)?.status, DownloadStatus.completed);
     });
 
-    test('auto-transcribes a finished video download', () async {
+    test('only transcribes when the user asks for it', () async {
       final quality = const NicoQuality(
         id: '1080',
         label: 'FHD 1080p',
@@ -201,12 +201,25 @@ void main() {
       await _waitUntil(
         () => service.progressFor(jobId)?.status == DownloadStatus.completed,
       );
-      await _waitUntil(() => service.hasTranscript(video.id));
 
+      // Saving must not start Whisper on its own.
+      expect(service.hasTranscript(video.id), isFalse);
+      expect(
+        service.progressFor(jobId)?.transcriptState,
+        TranscriptState.none,
+      );
+      expect(
+        service.history.any((item) => item.type == MediaType.subtitle),
+        isFalse,
+      );
+
+      // The explicit request goes to the backend and saves the result.
+      await service.transcribeJob(jobId);
       expect(
         service.progressFor(jobId)?.transcriptState,
         TranscriptState.ready,
       );
+      expect(service.hasTranscript(video.id), isTrue);
       expect(service.history.any((item) => item.type == MediaType.video), isTrue);
       expect(
         service.history.any((item) => item.type == MediaType.subtitle),

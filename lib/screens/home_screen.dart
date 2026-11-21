@@ -10,7 +10,6 @@ import '../services/download_service.dart';
 import '../services/niconico_service.dart';
 import '../services/preferences_service.dart';
 import '../services/backend_niconico_service.dart';
-import '../services/transcript_service.dart';
 import '../widgets/media_preview_card.dart';
 import 'download_progress_screen.dart';
 import 'video_player_screen.dart';
@@ -24,7 +23,6 @@ class HomeScreen extends StatefulWidget {
     required this.niconicoService,
     required this.downloadService,
     required this.onOpenTab,
-    this.transcriptService,
     this.initialUrl,
   });
 
@@ -32,7 +30,6 @@ class HomeScreen extends StatefulWidget {
   final NiconicoService niconicoService;
   final DownloadService downloadService;
   final ValueChanged<int> onOpenTab;
-  final TranscriptService? transcriptService;
   final String? initialUrl;
 
   @override
@@ -402,7 +399,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             qualities: _qualities,
                             downloadService: widget.downloadService,
                             preferences: widget.preferences,
-                            transcriptService: widget.transcriptService,
                           ),
                         ),
                       ),

@@ -15,10 +15,10 @@ No login, no account, no desktop software.
 - 🔁 **Automatic fallback to a backend** ([api.downforge.me](https://api.downforge.me),
   yt-dlp + ffmpeg hosted on Heroku) when a video can't be resolved from the
   device — e.g. regional blocks — so downloads and transcripts still work
-- 📝 **Server-side transcripts** (Whisper via Groq). Transcription starts
-  automatically when a save finishes (turn it off in Settings) and can be started
-  or retried any time from the download screen or the Transcripts tab;
-  on-device timed-text parsing is kept as a fallback
+- 📝 **Server-side transcripts** (Whisper via Groq). They run only when you ask
+  — from the download screen, a saved file, or the Transcripts tab — and always
+  come from `api.downforge.me`, which returns the full transcript; there is no
+  on-device substitute
 - 📊 **Live download progress** — downloaded, remaining, speed and an honest ETA
   with a rolling speed window, plus a real *server processing* phase
   (`api.downforge.me` jobs report a percentage, never fake bytes)

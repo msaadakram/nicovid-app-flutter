@@ -7,7 +7,6 @@ import 'screens/splash_screen.dart';
 import 'services/download_service.dart';
 import 'services/niconico_service.dart';
 import 'services/preferences_service.dart';
-import 'services/transcript_service.dart';
 
 class NicoVidApp extends StatelessWidget {
   const NicoVidApp({
@@ -15,13 +14,11 @@ class NicoVidApp extends StatelessWidget {
     required this.preferences,
     required this.niconicoService,
     required this.downloadService,
-    this.transcriptService,
   });
 
   final PreferencesService preferences;
   final NiconicoService niconicoService;
   final DownloadService downloadService;
-  final TranscriptService? transcriptService;
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +46,6 @@ class NicoVidApp extends StatelessWidget {
               preferences: preferences,
               niconicoService: niconicoService,
               downloadService: downloadService,
-              transcriptService: transcriptService,
               initialUrl: name,
             ),
           );
@@ -60,7 +56,6 @@ class NicoVidApp extends StatelessWidget {
             preferences: preferences,
             niconicoService: niconicoService,
             downloadService: downloadService,
-            transcriptService: transcriptService,
           ),
         );
       },

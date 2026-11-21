@@ -7,7 +7,6 @@ import '../core/app_colors.dart';
 import '../models/nico_video.dart';
 import '../services/download_service.dart';
 import '../services/preferences_service.dart';
-import '../services/transcript_service.dart';
 import 'download_progress_screen.dart';
 import '../widgets/quality_sheet.dart';
 
@@ -18,14 +17,12 @@ class VideoPlayerScreen extends StatefulWidget {
     required this.qualities,
     required this.downloadService,
     this.preferences,
-    this.transcriptService,
   });
 
   final NicoVideoInfo video;
   final List<NicoQuality> qualities;
   final DownloadService downloadService;
   final PreferencesService? preferences;
-  final TranscriptService? transcriptService;
 
   @override
   State<VideoPlayerScreen> createState() => _VideoPlayerScreenState();

@@ -305,6 +305,15 @@ This narrow lane has been unchanged for over two hundred years.
         DownloadRequest(video: video, quality: video.qualities.first),
       );
       for (var attempt = 0; attempt < 400; attempt++) {
+        if (service.progressFor(jobId)?.status == DownloadStatus.completed) {
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      // Saving no longer starts Whisper; the golden shows the state after the
+      // user taps Transcribe.
+      await service.transcribeJob(jobId);
+      for (var attempt = 0; attempt < 400; attempt++) {
         final state = service.progressFor(jobId)?.transcriptState;
         if (state == TranscriptState.ready) break;
         await Future<void>.delayed(const Duration(milliseconds: 20));

@@ -98,14 +98,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     : 'Japanese',
                 onTap: () => _pickLanguage(context),
               ),
-              _switchRow(
-                icon: Icons.auto_awesome_rounded,
-                title: 'Auto-transcribe downloads',
-                subtitle: 'Start Whisper when a save finishes',
-                value: widget.preferences.autoTranscribe,
-                onChanged: (value) =>
-                    widget.preferences.setAutoTranscribe(value),
-              ),
             ]),
             _sectionLabel(AppStrings.settingsStorageDevice),
             _card([

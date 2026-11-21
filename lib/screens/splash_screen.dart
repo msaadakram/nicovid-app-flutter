@@ -9,7 +9,6 @@ import '../core/app_theme.dart';
 import '../services/download_service.dart';
 import '../services/niconico_service.dart';
 import '../services/preferences_service.dart';
-import '../services/transcript_service.dart';
 import 'home_shell.dart';
 
 /// Choreographed startup: layered forest backdrop with a soft radial lime
@@ -22,13 +21,11 @@ class SplashScreen extends StatefulWidget {
     required this.preferences,
     required this.niconicoService,
     required this.downloadService,
-    this.transcriptService,
   });
 
   final PreferencesService preferences;
   final NiconicoService niconicoService;
   final DownloadService downloadService;
-  final TranscriptService? transcriptService;
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -127,7 +124,6 @@ class _SplashScreenState extends State<SplashScreen>
             preferences: widget.preferences,
             niconicoService: widget.niconicoService,
             downloadService: widget.downloadService,
-            transcriptService: widget.transcriptService,
           ),
         ),
       ),
