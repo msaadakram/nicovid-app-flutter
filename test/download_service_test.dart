@@ -181,6 +181,31 @@ void main() {
       expect(service.progressFor(jobId)?.status, DownloadStatus.completed);
     });
 
+    test('saves a completed video download to history', () async {
+      final quality = const NicoQuality(
+        id: '720',
+        label: 'HD 720p',
+        videoUrl: 'https://example.test/video.mp4',
+      );
+      final dio = Dio()..httpClientAdapter = _VideoAdapter();
+      final service = DownloadService(dio: dio, baseDirectory: tempDir.path);
+
+      final jobId = await service.startDownload(
+        DownloadRequest(video: video, quality: quality),
+      );
+      await _waitUntil(
+        () => service.progressFor(jobId)?.status == DownloadStatus.completed,
+      );
+
+      expect(service.history, hasLength(1));
+      expect(service.history.first.type, MediaType.video);
+      expect(service.history.first.filePath, contains('.mp4'));
+      expect(File(service.history.first.filePath).existsSync(), isTrue);
+      expect(File(service.history.first.filePath).lengthSync(), greaterThan(0));
+      expect(service.progressFor(jobId)?.status, DownloadStatus.completed);
+      expect(service.activeDownloads, isEmpty);
+    });
+
     test('only transcribes when the user asks for it', () async {
       final quality = const NicoQuality(
         id: '1080',

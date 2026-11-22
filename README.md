@@ -106,7 +106,7 @@ lib/
 android/                     # applicationId com.nicovid.downloader
 store/                       # Play Store listing artwork (icons)
 tool/                        # store/ui deliverables generator
-test/                        # unit + widget tests (84 cases)
+test/                        # unit + widget tests (85 cases)
 ```
 
 ## Privacy
