@@ -669,7 +669,7 @@ class DownloadService extends ChangeNotifier {
       ),
     );
 
-    final dio = Dio();
+    final dio = _dio;
     final cancelToken = CancelToken();
     job.cancelToken = cancelToken;
     await dio.download(

@@ -206,6 +206,36 @@ void main() {
       expect(service.activeDownloads, isEmpty);
     });
 
+    test('records backend-completed video downloads in history', () async {
+      final dio = Dio()..httpClientAdapter = _VideoAdapter();
+      final backend = _FakeBackendVideo('https://example.test/video.mp4', 4);
+      final service = DownloadService(
+        dio: dio,
+        baseDirectory: tempDir.path,
+        backendService: backend,
+      );
+      final quality = const NicoQuality(
+        id: '720',
+        label: 'HD 720p',
+        videoUrl: 'https://example.test/video.mp4',
+      );
+
+      final jobId = await service.startDownload(
+        DownloadRequest(video: video, quality: quality, viaBackend: true),
+      );
+      await _waitUntil(
+        () => service.progressFor(jobId)?.status == DownloadStatus.completed,
+      );
+
+      expect(service.history, hasLength(1));
+      expect(service.history.first.type, MediaType.video);
+      expect(service.history.first.filePath, contains('.mp4'));
+      expect(File(service.history.first.filePath).existsSync(), isTrue);
+      expect(File(service.history.first.filePath).lengthSync(), greaterThan(0));
+      expect(service.progressFor(jobId)?.status, DownloadStatus.completed);
+      expect(service.activeDownloads, isEmpty);
+    });
+
     test('only transcribes when the user asks for it', () async {
       final quality = const NicoQuality(
         id: '1080',
@@ -229,10 +259,7 @@ void main() {
 
       // Saving must not start Whisper on its own.
       expect(service.hasTranscript(video.id), isFalse);
-      expect(
-        service.progressFor(jobId)?.transcriptState,
-        TranscriptState.none,
-      );
+      expect(service.progressFor(jobId)?.transcriptState, TranscriptState.none);
       expect(
         service.history.any((item) => item.type == MediaType.subtitle),
         isFalse,
@@ -245,7 +272,10 @@ void main() {
         TranscriptState.ready,
       );
       expect(service.hasTranscript(video.id), isTrue);
-      expect(service.history.any((item) => item.type == MediaType.video), isTrue);
+      expect(
+        service.history.any((item) => item.type == MediaType.video),
+        isTrue,
+      );
       expect(
         service.history.any((item) => item.type == MediaType.subtitle),
         isTrue,
@@ -322,6 +352,62 @@ class _VideoAdapter implements HttpClientAdapter {
       },
     );
   }
+}
+
+class _FakeBackendVideo extends BackendNiconicoService {
+  _FakeBackendVideo(this.downloadUrl, this.sizeBytes) : super(dio: Dio());
+
+  final String downloadUrl;
+  final int sizeBytes;
+
+  @override
+  Future<String> startVideoDownload(
+    String url, {
+    String? quality,
+    String? formatId,
+    String container = 'mp4',
+  }) async {
+    return 'job_video';
+  }
+
+  @override
+  Future<BackendJobResult> waitForJob(
+    String jobId, {
+    Duration pollInterval = const Duration(milliseconds: 1500),
+    void Function(BackendJob status)? onProgress,
+    bool Function()? isCanceled,
+  }) async {
+    onProgress?.call(
+      const BackendJob(
+        id: 'job_video',
+        status: BackendJobStatus.completed,
+        type: 'video',
+        progress: 100,
+        downloadedBytes: 0,
+        totalBytes: 0,
+        speedBytesPerSecond: 0,
+        error: null,
+        transcript: null,
+      ),
+    );
+    return BackendJobResult(
+      jobId: 'job_video',
+      status: BackendJobStatus.completed,
+      filename: 'video.mp4',
+      sizeBytes: sizeBytes,
+      downloadUrl: downloadUrl,
+      transcript: null,
+      segments: null,
+      jsonFilename: null,
+      jsonDownloadUrl: null,
+      jsonSizeBytes: 0,
+      error: null,
+      expiresAt: null,
+    );
+  }
+
+  @override
+  String absoluteUrl(String path) => downloadUrl;
 }
 
 class _FakeBackend extends BackendNiconicoService {

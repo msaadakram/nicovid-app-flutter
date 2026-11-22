@@ -9,15 +9,16 @@ import 'package:nicovid/services/preferences_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeDownloadService extends DownloadService {
-  _FakeDownloadService(this.jobs);
+  _FakeDownloadService(this.jobs, [this.historyItems = const []]);
 
   final List<DownloadProgress> jobs;
+  final List<DownloadItem> historyItems;
 
   @override
   List<DownloadProgress> get activeDownloads => List.unmodifiable(jobs);
 
   @override
-  List<DownloadItem> get history => const <DownloadItem>[];
+  List<DownloadItem> get history => List.unmodifiable(historyItems);
 }
 
 void main() {
@@ -85,5 +86,39 @@ void main() {
     expect(find.text('DOWNLOADING · 80%'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('downloads list shows completed videos', (tester) async {
+    final service = _FakeDownloadService(const <DownloadProgress>[], [
+      DownloadItem(
+        id: 'video_1',
+        title: 'Completed video',
+        filePath: '/tmp/NicoVid/Completed video_sm9_720.mp4',
+        type: MediaType.video,
+        sizeBytes: 123,
+        createdAt: DateTime(2026, 11, 22),
+        qualityLabel: 'HD 720p',
+      ),
+    ]);
+    final preferences = await PreferencesService.load();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: DownloadsScreen(
+            preferences: preferences,
+            downloadService: service,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Completed video'), findsOneWidget);
+
+    await tester.tap(find.text(AppStrings.typeVideo));
+    await tester.pump();
+    expect(find.text('Completed video'), findsOneWidget);
   });
 }
