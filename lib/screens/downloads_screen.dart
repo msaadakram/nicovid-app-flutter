@@ -78,25 +78,35 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     final filtered = switch (_tab) {
       1 => all.where((item) => item.type == MediaType.video).toList(),
       2 => all.where((item) => item.type == MediaType.audio).toList(),
-      3 => all.where((item) => item.type != MediaType.video && item.type != MediaType.audio).toList(),
+      3 =>
+        all
+            .where(
+              (item) =>
+                  item.type != MediaType.video && item.type != MediaType.audio,
+            )
+            .toList(),
       _ => all,
     };
     final query = _query.trim().toLowerCase();
     final searched = query.isEmpty
         ? filtered
         : filtered
-            .where((item) => item.title.toLowerCase().contains(query))
-            .toList();
-    searched.sort((a, b) => _newestFirst
-        ? b.createdAt.compareTo(a.createdAt)
-        : a.createdAt.compareTo(b.createdAt));
+              .where((item) => item.title.toLowerCase().contains(query))
+              .toList();
+    searched.sort(
+      (a, b) => _newestFirst
+          ? b.createdAt.compareTo(a.createdAt)
+          : a.createdAt.compareTo(b.createdAt),
+    );
     return searched;
   }
 
   int get _activeCount => widget.downloadService.activeDownloads.length;
 
-  int get _totalBytes => widget.downloadService.history
-      .fold<int>(0, (sum, item) => sum + item.sizeBytes);
+  int get _totalBytes => widget.downloadService.history.fold<int>(
+    0,
+    (sum, item) => sum + item.sizeBytes,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -119,14 +129,16 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                       children: [
                         if (_activeCount > 0) _buildActiveSection(),
                         if (items.isNotEmpty)
-                           Padding(
+                          Padding(
                             padding: EdgeInsets.fromLTRB(20, 14, 20, 8),
                             child: Text(
                               AppStrings.savedOnDevice,
                               style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: AppStrings.labelLetterSpacing(1.8),
+                                letterSpacing: AppStrings.labelLetterSpacing(
+                                  1.8,
+                                ),
                                 color: AppColors.textMuted,
                               ),
                             ),
@@ -134,9 +146,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                         for (final item in items)
                           DownloadItemCard(
                             item: item,
-                            onTap: () => _openOptions(item),
+                            onTap: () => _openMedia(item),
+                            onMenu: () => _openOptions(item),
                           ),
-                         Padding(
+                        Padding(
                           padding: EdgeInsets.fromLTRB(24, 18, 24, 0),
                           child: Text(
                             AppStrings.downloadsKeepNote,
@@ -211,7 +224,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                   Text(
+                  Text(
                     AppStrings.offlineCollection,
                     style: TextStyle(
                       fontSize: 9.5,
@@ -263,7 +276,11 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         child: Row(
           children: [
             const SizedBox(width: 16),
-            const Icon(Icons.search_rounded, size: 21, color: AppColors.textMuted),
+            const Icon(
+              Icons.search_rounded,
+              size: 21,
+              color: AppColors.textMuted,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: TextField(
@@ -292,8 +309,11 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
               IconButton(
                 visualDensity: VisualDensity.compact,
                 onPressed: () => setState(() => _query = ''),
-                icon: const Icon(Icons.close_rounded,
-                    size: 18, color: AppColors.textMuted),
+                icon: const Icon(
+                  Icons.close_rounded,
+                  size: 18,
+                  color: AppColors.textMuted,
+                ),
               ),
             const SizedBox(width: 4),
           ],
@@ -484,8 +504,9 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                     value: fraction == 0 ? null : fraction,
                     minHeight: 5,
                     backgroundColor: AppColors.sageDeep,
-                    valueColor:
-                        const AlwaysStoppedAnimation<Color>(AppColors.lime),
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      AppColors.lime,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 7),
@@ -617,7 +638,8 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           title: item.title
               .replaceAll(
                 RegExp(r'\s*\((MP3|MP4|M4A|WAV|Thumbnail|Transcript)\)\s*$'),
-                '')
+                '',
+              )
               .trim(),
           description: '',
           thumbnailUrl: item.thumbnailPath ?? '',
@@ -649,17 +671,17 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title:  Text(AppStrings.cancelDownloadTitle),
-        content:  Text(AppStrings.cancelDownloadBody),
+        title: Text(AppStrings.cancelDownloadTitle),
+        content: Text(AppStrings.cancelDownloadBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child:  Text(AppStrings.cancel),
+            child: Text(AppStrings.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: AppColors.redDanger),
-            child:  Text(AppStrings.cancelDownloadAction),
+            child: Text(AppStrings.cancelDownloadAction),
           ),
         ],
       ),
@@ -677,100 +699,110 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
           child: IntrinsicHeight(
             child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.max,
-          children: [
-            Container(
-              width: 92,
-              height: 92,
-              decoration: const BoxDecoration(
-                color: AppColors.lime,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.download_rounded,
-                size: 40,
-                color: AppColors.forestDeep,
-              ),
-            ),
-            const SizedBox(height: 20),
-             Text(
-              AppStrings.downloadsEmptyTitle,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.4,
-                height: 1.2,
-                color: AppColors.ink,
-              ),
-            ),
-            const SizedBox(height: 8),
-             Text(
-              AppStrings.downloadsEmptyMessage,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: AppColors.textColorLight,
-                fontWeight: FontWeight.w500,
-                height: 1.45,
-              ),
-            ),
-            const SizedBox(height: 18),
-            FilledButton(
-              onPressed: () => Navigator.popUntil(
-                context,
-                (route) => route.isFirst,
-              ),
-              child:  Text(AppStrings.pasteFirstLink),
-            ),
-            const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-              decoration: BoxDecoration(
-                color: AppColors.white,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child:  Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    AppStrings.controlledFilesTitle,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.1,
-                      color: AppColors.ink,
-                    ),
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.max,
+              children: [
+                Container(
+                  width: 92,
+                  height: 92,
+                  decoration: const BoxDecoration(
+                    color: AppColors.lime,
+                    shape: BoxShape.circle,
                   ),
-                  SizedBox(height: 4),
-                  Text(
-                    AppStrings.controlledFilesBody,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
-                      height: 1.4,
-                      color: AppColors.textColorLight,
-                    ),
+                  child: const Icon(
+                    Icons.download_rounded,
+                    size: 40,
+                    color: AppColors.forestDeep,
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              '${AppStrings.ctrlVideo} · ${AppStrings.ctrlAudio} · ${AppStrings.ctrlTranscripts}',
-              style: const TextStyle(
-                fontSize: 11.5,
-                color: AppColors.textMuted,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  AppStrings.downloadsEmptyTitle,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                    height: 1.2,
+                    color: AppColors.ink,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  AppStrings.downloadsEmptyMessage,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textColorLight,
+                    fontWeight: FontWeight.w500,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                FilledButton(
+                  onPressed: () =>
+                      Navigator.popUntil(context, (route) => route.isFirst),
+                  child: Text(AppStrings.pasteFirstLink),
+                ),
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        AppStrings.controlledFilesTitle,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.1,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        AppStrings.controlledFilesBody,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          height: 1.4,
+                          color: AppColors.textColorLight,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  '${AppStrings.ctrlVideo} · ${AppStrings.ctrlAudio} · ${AppStrings.ctrlTranscripts}',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _openMedia(DownloadItem item) async {
+    try {
+      if (!File(item.filePath).existsSync()) {
+        _toast(AppStrings.fileNotFound);
+        return;
+      }
+      await OpenFilex.open(item.filePath);
+    } catch (error) {
+      _toast(AppStrings.fileNotFound);
+    }
   }
 
   Future<void> _openOptions(DownloadItem item) async {
@@ -781,10 +813,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         await OpenFilex.open(item.filePath);
       case FileAction.share:
         await SharePlus.instance.share(
-          ShareParams(
-            files: [XFile(item.filePath)],
-            text: item.title,
-          ),
+          ShareParams(files: [XFile(item.filePath)], text: item.title),
         );
       case FileAction.rename:
         final newName = await _promptRename(item);
@@ -828,18 +857,16 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title:  Text(AppStrings.clearHistoryTitle),
-        content:  Text(
-          AppStrings.clearHistoryBody,
-        ),
+        title: Text(AppStrings.clearHistoryTitle),
+        content: Text(AppStrings.clearHistoryBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child:  Text(AppStrings.cancel),
+            child: Text(AppStrings.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child:  Text(AppStrings.clear),
+            child: Text(AppStrings.clear),
           ),
         ],
       ),
@@ -854,23 +881,23 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title:  Text(
+        title: Text(
           AppStrings.rename,
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration:  InputDecoration(hintText: AppStrings.renameFileHint),
+          decoration: InputDecoration(hintText: AppStrings.renameFileHint),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child:  Text(AppStrings.cancel),
+            child: Text(AppStrings.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child:  Text(AppStrings.save),
+            child: Text(AppStrings.save),
           ),
         ],
       ),
@@ -881,19 +908,19 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title:  Text(
+        title: Text(
           AppStrings.deleteMediaTitle,
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
-        content:  Text(AppStrings.deleteMediaMessage),
+        content: Text(AppStrings.deleteMediaMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child:  Text(AppStrings.cancel),
+            child: Text(AppStrings.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child:  Text(
+            child: Text(
               AppStrings.delete,
               style: TextStyle(color: AppColors.redDanger),
             ),
@@ -911,6 +938,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 }
+
 bool fileExists(String path) {
   try {
     return File(path).existsSync();

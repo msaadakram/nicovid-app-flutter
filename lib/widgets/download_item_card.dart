@@ -11,10 +11,12 @@ class DownloadItemCard extends StatelessWidget {
     super.key,
     required this.item,
     required this.onTap,
+    required this.onMenu,
   });
 
   final DownloadItem item;
   final VoidCallback onTap;
+  final VoidCallback onMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -32,75 +34,74 @@ class DownloadItemCard extends StatelessWidget {
           _thumbnail(),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textColor,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Text(
-                      formatBytes(item.sizeBytes),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textMuted,
-                        fontWeight: FontWeight.w500,
-                      ),
+            child: InkWell(
+              onTap: onTap,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textColor,
                     ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 6),
-                      child: Text(
-                        '•',
-                        style: TextStyle(
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Text(
+                        formatBytes(item.sizeBytes),
+                        style: const TextStyle(
                           fontSize: 11,
                           color: AppColors.textMuted,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      item.qualityLabel ?? _typeLabel(item.type),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textMuted,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Icon(
-                      _sourceIcon(),
-                      size: 15,
-                      color: AppColors.nicoPink,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        item.sourceUrl ?? AppStrings.niconico,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textColorLight,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 6),
+                        child: Text(
+                          '•',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        item.qualityLabel ?? _typeLabel(item.type),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textMuted,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(_sourceIcon(), size: 15, color: AppColors.nicoPink),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          item.sourceUrl ?? AppStrings.niconico,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textColorLight,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
           SizedBox(
@@ -108,9 +109,12 @@ class DownloadItemCard extends StatelessWidget {
             height: 36,
             child: IconButton(
               padding: EdgeInsets.zero,
-              onPressed: onTap,
-              icon: const Icon(Icons.more_vert_rounded,
-                  size: 20, color: AppColors.textColorLight),
+              onPressed: onMenu,
+              icon: const Icon(
+                Icons.more_vert_rounded,
+                size: 20,
+                color: AppColors.textColorLight,
+              ),
             ),
           ),
         ],
@@ -119,11 +123,11 @@ class DownloadItemCard extends StatelessWidget {
   }
 
   static String _typeLabel(MediaType type) => switch (type) {
-        MediaType.video => AppStrings.typeVideo,
-        MediaType.audio => AppStrings.typeAudio,
-        MediaType.image => AppStrings.typeImage,
-        MediaType.subtitle => AppStrings.typeTranscript,
-      };
+    MediaType.video => AppStrings.typeVideo,
+    MediaType.audio => AppStrings.typeAudio,
+    MediaType.image => AppStrings.typeImage,
+    MediaType.subtitle => AppStrings.typeTranscript,
+  };
 
   Widget _thumbnail() {
     final preview = item.type == MediaType.image
@@ -158,8 +162,11 @@ class DownloadItemCard extends StatelessWidget {
                   color: Color(0xCC000000),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.play_arrow_rounded,
-                    size: 16, color: Colors.white),
+                child: const Icon(
+                  Icons.play_arrow_rounded,
+                  size: 16,
+                  color: Colors.white,
+                ),
               ),
             ),
           if (item.type == MediaType.subtitle)
@@ -167,8 +174,7 @@ class DownloadItemCard extends StatelessWidget {
               left: 4,
               bottom: 4,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 decoration: BoxDecoration(
                   color: const Color(0xB8000000),
                   borderRadius: BorderRadius.circular(8),
@@ -188,8 +194,7 @@ class DownloadItemCard extends StatelessWidget {
               right: 4,
               bottom: 4,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                 decoration: BoxDecoration(
                   color: const Color(0xB8000000),
                   borderRadius: BorderRadius.circular(10),
@@ -223,11 +228,11 @@ class DownloadItemCard extends StatelessWidget {
   }
 
   IconData _sourceIcon() => switch (item.type) {
-        MediaType.video => Icons.smart_display_rounded,
-        MediaType.audio => Icons.music_note_rounded,
-        MediaType.image => Icons.image_rounded,
-        MediaType.subtitle => Icons.article_rounded,
-      };
+    MediaType.video => Icons.smart_display_rounded,
+    MediaType.audio => Icons.music_note_rounded,
+    MediaType.image => Icons.image_rounded,
+    MediaType.subtitle => Icons.article_rounded,
+  };
 
   static String _formatDuration(int seconds) {
     final duration = Duration(seconds: seconds);
