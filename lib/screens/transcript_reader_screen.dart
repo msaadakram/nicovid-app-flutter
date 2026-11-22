@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/app_colors.dart';
@@ -128,9 +129,7 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
       }
       return buffer.toString();
     }
-    return _cues
-        .map((cue) => '[${_mmss(cue.start)}] ${cue.text}')
-        .join('\n');
+    return _cues.map((cue) => '[${_mmss(cue.start)}] ${cue.text}').join('\n');
   }
 
   static String _srtTime(Duration d) {
@@ -139,6 +138,24 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
     final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
     final ms = d.inMilliseconds.remainder(1000).toString().padLeft(3, '0');
     return '$h:$m:$s,$ms';
+  }
+
+  Future<void> _copyTranscript() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await Clipboard.setData(ClipboardData(text: _exportText()));
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(AppStrings.transcriptCopied)));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(AppStrings.couldNotExport('$error'))),
+        );
+    }
   }
 
   Future<void> _shareExport() async {
@@ -177,15 +194,13 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
-                      ? _buildError()
-                      : _buildBody(),
+                  ? _buildError()
+                  : _buildBody(),
             ),
           ],
         ),
       ),
-      bottomNavigationBar: _loading || _error != null
-          ? null
-          : _exportBar(),
+      bottomNavigationBar: _loading || _error != null ? null : _exportBar(),
     );
   }
 
@@ -211,6 +226,11 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
             ),
           ),
           IconButton(
+            onPressed: _copyTranscript,
+            tooltip: AppStrings.copyTranscript,
+            icon: const Icon(Icons.content_copy_rounded, color: AppColors.ink),
+          ),
+          IconButton(
             onPressed: _shareExport,
             icon: const Icon(Icons.ios_share_rounded, color: AppColors.ink),
           ),
@@ -226,8 +246,11 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline_rounded,
-                size: 40, color: AppColors.redDanger),
+            const Icon(
+              Icons.error_outline_rounded,
+              size: 40,
+              color: AppColors.redDanger,
+            ),
             const SizedBox(height: 12),
             Text(
               _error!,
@@ -277,7 +300,7 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
               color: AppColors.greenSoftBg,
               borderRadius: BorderRadius.circular(14),
             ),
-            child:  Row(
+            child: Row(
               children: [
                 Icon(Icons.check_rounded, size: 18, color: AppColors.nicoGreen),
                 SizedBox(width: 10),
@@ -302,8 +325,11 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
             child: Row(
               children: [
                 const SizedBox(width: 16),
-                const Icon(Icons.search_rounded,
-                    size: 20, color: AppColors.textMuted),
+                const Icon(
+                  Icons.search_rounded,
+                  size: 20,
+                  color: AppColors.textMuted,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: TextField(
@@ -313,7 +339,7 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
                       fontWeight: FontWeight.w500,
                       color: AppColors.ink,
                     ),
-                    decoration:  InputDecoration(
+                    decoration: InputDecoration(
                       hintText: AppStrings.transcriptSearchHint,
                       hintStyle: TextStyle(
                         color: AppColors.textMuted,
@@ -331,8 +357,11 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
                 if (_query.isNotEmpty)
                   IconButton(
                     onPressed: _search.clear,
-                    icon: const Icon(Icons.close_rounded,
-                        size: 18, color: AppColors.textMuted),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: AppColors.textMuted,
+                    ),
                   ),
                 const SizedBox(width: 4),
               ],
@@ -457,7 +486,7 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
           children: [
             Row(
               children: [
-                 Text(
+                Text(
                   AppStrings.exportFormat,
                   style: TextStyle(
                     fontSize: 12.5,
@@ -491,7 +520,7 @@ class _TranscriptReaderScreenState extends State<TranscriptReaderScreen> {
                   color: AppColors.forest,
                   borderRadius: BorderRadius.all(Radius.circular(999)),
                 ),
-                child:  Row(
+                child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.download_rounded, size: 19, color: Colors.white),

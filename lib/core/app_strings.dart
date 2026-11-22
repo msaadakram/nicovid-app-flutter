@@ -431,6 +431,9 @@ class AppStrings {
   static String get exportFormat => _t('Export format', '書き出し形式');
   static String get downloadTranscript =>
       _t('Download transcript', '文字起こしをダウンロード');
+  static String get copyTranscript => _t('Copy transcript', '文字起こしをコピー');
+  static String get transcriptCopied =>
+      _t('Transcript copied to clipboard', '文字起こしをクリップボードにコピーしました');
   static String get transcribeAudio => _t('Transcribing audio', '音声を文字起こし中');
   static String get turnSoundIntoText =>
       _t('Turning sound into text', '音を文字にしています');
