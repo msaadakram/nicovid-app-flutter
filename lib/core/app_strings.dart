@@ -42,10 +42,8 @@ class AppStrings {
   static const String appNamePrefix = 'Nico';
   static const String appNameSuffix = 'Vid';
   static const String appName = 'NicoVid';
-  static const String developerName = 'SoftTex Solutions';
 
   static String get forNiconico => _t('FOR NICONICO', 'NICONICO 向け');
-  static String get fromLabel => _t('FROM', '提供');
   static String get tagline =>
       _t('Video, audio, and every word.', '動画も、音声も、すべての言葉も。');
 

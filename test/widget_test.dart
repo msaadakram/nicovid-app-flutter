@@ -27,7 +27,7 @@ void main() {
     );
 
     expect(find.text('NicoVid'), findsOneWidget);
-    expect(find.text('FROM'), findsOneWidget);
+    expect(find.text('FROM'), findsNothing);
 
     await tester.pump(const Duration(milliseconds: 2750));
     await tester.pump(const Duration(milliseconds: 900));

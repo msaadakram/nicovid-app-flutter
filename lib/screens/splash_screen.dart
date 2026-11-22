@@ -46,7 +46,6 @@ class _SplashScreenState extends State<SplashScreen>
   late final Animation<Offset> _tagSlide;
   late final Animation<double> _divider;
   late final Animation<double> _progress;
-  late final Animation<double> _fromOpacity;
   late final Animation<double> _forNiconicoOpacity;
 
   @override
@@ -101,8 +100,7 @@ class _SplashScreenState extends State<SplashScreen>
       ),
     );
 
-    _fromOpacity = interval(0.55, 0.78, Curves.easeOut);
-    _forNiconicoOpacity = interval(0.72, 0.95, Curves.easeOut);
+    _forNiconicoOpacity = interval(0.55, 0.95, Curves.easeOut);
 
     _controller.forward();
     _controller.addStatusListener((status) {
@@ -312,39 +310,7 @@ class _SplashScreenState extends State<SplashScreen>
               );
             },
           ),
-          const SizedBox(height: 16),
-          AnimatedBuilder(
-            animation: _controller,
-            builder: (context, child) => Opacity(
-              opacity: _fromOpacity.value,
-              child: child,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  AppStrings.fromLabel,
-                  style: TextStyle(
-                    fontSize: 9,
-                    color: Color(0x8CF4F6F3),
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 3.4,
-                  ),
-                ),
-                SizedBox(height: 3),
-                Text(
-                  AppStrings.developerName,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Color(0xCCF4F6F3),
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: AppStrings.labelLetterSpacing(1.15),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 40),
           AnimatedBuilder(
             animation: _controller,
             builder: (context, child) => Opacity(
