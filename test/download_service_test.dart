@@ -206,6 +206,33 @@ void main() {
       expect(service.activeDownloads, isEmpty);
     });
 
+    test('renaming to the same name keeps the file available', () async {
+      final service = DownloadService(baseDirectory: tempDir.path);
+      final item = await service.saveTranscript(
+        video,
+        const TranscriptResult(
+          source: TranscriptSource.subtitles,
+          cues: [
+            TranscriptCue(
+              start: Duration(seconds: 1),
+              end: Duration(seconds: 2),
+              text: 'Hello',
+            ),
+          ],
+          extension: 'txt',
+          title: 'Keep me',
+        ),
+      );
+      final originalPath = item.filePath;
+      // The saved name is `Test video_sm9_transcript.txt`; renaming to that
+      // same base used to delete the source file before renaming it.
+      await service.renameFile(item, 'Test video_sm9_transcript');
+
+      expect(File(originalPath).existsSync(), isTrue);
+      expect(service.history, hasLength(1));
+      expect(service.history.first.filePath, originalPath);
+    });
+
     test('records backend-completed video downloads in history', () async {
       final dio = Dio()..httpClientAdapter = _VideoAdapter();
       final backend = _FakeBackendVideo('https://example.test/video.mp4', 4);

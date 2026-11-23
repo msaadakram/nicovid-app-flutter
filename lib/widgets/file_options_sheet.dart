@@ -30,71 +30,73 @@ Future<FileAction?> showFileOptionsSheet(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (context) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: 12),
-          Container(
-            width: 38,
-            height: 4,
-            decoration: BoxDecoration(
-              color: AppColors.outline,
-              borderRadius: BorderRadius.circular(4),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            Container(
+              width: 38,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.outline,
+                borderRadius: BorderRadius.circular(4),
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          _OptionRow(
-            icon: Icons.open_in_new_rounded,
-            title: isText ? AppStrings.openText : AppStrings.open,
-            onTap: () => Navigator.pop(context, FileAction.play),
-          ),
-          if (isAudio)
+            const SizedBox(height: 4),
             _OptionRow(
-              icon: Icons.notifications_active_rounded,
-              title: AppStrings.setAsRingtone,
-              onTap: () => Navigator.pop(context, FileAction.setRingtone),
+              icon: Icons.open_in_new_rounded,
+              title: isText ? AppStrings.openText : AppStrings.open,
+              onTap: () => Navigator.pop(context, FileAction.play),
             ),
-          _OptionRow(
-            icon: Icons.share_rounded,
-            title: AppStrings.share,
-            onTap: () => Navigator.pop(context, FileAction.share),
-          ),
-          _OptionRow(
-            icon: Icons.folder_rounded,
-            title: AppStrings.optionViewFileLocation,
-            onTap: () => Navigator.pop(context, FileAction.viewLocation),
-          ),
-          if (isVideo || isImage)
+            if (isAudio)
+              _OptionRow(
+                icon: Icons.notifications_active_rounded,
+                title: AppStrings.setAsRingtone,
+                onTap: () => Navigator.pop(context, FileAction.setRingtone),
+              ),
             _OptionRow(
-              icon: Icons.download_rounded,
-              title: AppStrings.saveToGallery,
-              onTap: () => Navigator.pop(context, FileAction.saveToGallery),
+              icon: Icons.share_rounded,
+              title: AppStrings.share,
+              onTap: () => Navigator.pop(context, FileAction.share),
             ),
-          if (isVideo)
             _OptionRow(
-              icon: Icons.graphic_eq_rounded,
-              title: AppStrings.extractAudio,
-              onTap: () => Navigator.pop(context, FileAction.extractAudio),
+              icon: Icons.folder_rounded,
+              title: AppStrings.optionViewFileLocation,
+              onTap: () => Navigator.pop(context, FileAction.viewLocation),
             ),
-          if (isVideo || isAudio)
+            if (isVideo || isImage)
+              _OptionRow(
+                icon: Icons.download_rounded,
+                title: AppStrings.saveToGallery,
+                onTap: () => Navigator.pop(context, FileAction.saveToGallery),
+              ),
+            if (isVideo)
+              _OptionRow(
+                icon: Icons.graphic_eq_rounded,
+                title: AppStrings.extractAudio,
+                onTap: () => Navigator.pop(context, FileAction.extractAudio),
+              ),
+            if (isVideo || isAudio)
+              _OptionRow(
+                icon: Icons.article_rounded,
+                title: AppStrings.generateTranscript,
+                onTap: () => Navigator.pop(context, FileAction.transcribe),
+              ),
             _OptionRow(
-              icon: Icons.article_rounded,
-              title: AppStrings.generateTranscript,
-              onTap: () => Navigator.pop(context, FileAction.transcribe),
+              icon: Icons.drive_file_rename_outline_rounded,
+              title: AppStrings.rename,
+              onTap: () => Navigator.pop(context, FileAction.rename),
             ),
-          _OptionRow(
-            icon: Icons.drive_file_rename_outline_rounded,
-            title: AppStrings.rename,
-            onTap: () => Navigator.pop(context, FileAction.rename),
-          ),
-          _OptionRow(
-            icon: Icons.delete_outline_rounded,
-            title: AppStrings.delete,
-            destructive: true,
-            onTap: () => Navigator.pop(context, FileAction.delete),
-          ),
-          const SizedBox(height: 8),
-        ],
+            _OptionRow(
+              icon: Icons.delete_outline_rounded,
+              title: AppStrings.delete,
+              destructive: true,
+              onTap: () => Navigator.pop(context, FileAction.delete),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     ),
   );

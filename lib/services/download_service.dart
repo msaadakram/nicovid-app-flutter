@@ -310,6 +310,7 @@ class DownloadService extends ChangeNotifier {
     final targetPath =
         '${_directoryOf(item.filePath)}/$sanitized${_extensionOf(item.filePath)}';
     final target = File(targetPath);
+    if (target.path == source.path) return;
     if (await target.exists()) {
       await target.delete();
     }
