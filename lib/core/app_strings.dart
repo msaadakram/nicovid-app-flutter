@@ -267,7 +267,7 @@ class AppStrings {
   static String get moreAppName => _t('More Apps', '他のアプリ');
   static String get privacyPolicy => _t('Privacy Policy', 'プライバシーポリシー');
   static String get termsOfService => _t('Terms of Service', '利用規約');
-  static String get appVersion => _t('Version 1.2.5', 'バージョン 1.2.5');
+  static String get appVersion => _t('Version 1.2.6', 'バージョン 1.2.6');
   static String get settingsDownloadDefaults =>
       _t('DOWNLOAD DEFAULTS', 'ダウンロードの既定値');
   static String get sectionLanguage => _t('LANGUAGE', '言語');

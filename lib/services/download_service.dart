@@ -166,9 +166,7 @@ class DownloadService extends ChangeNotifier {
     TranscriptResult transcript,
   ) async {
     final directory = '${await _baseDirectory()}/transcripts';
-    if (!await Directory(directory).exists()) {
-      await Directory(directory).create(recursive: true);
-    }
+    await _ensureDirectory(directory);
 
     final base = buildFileName(
       video.title,
@@ -213,9 +211,7 @@ class DownloadService extends ChangeNotifier {
   }) async {
     final label = qualityLabel ?? AppStrings.transcriptQualityLabel;
     final directory = '${await _baseDirectory()}/transcripts';
-    if (!await Directory(directory).exists()) {
-      await Directory(directory).create(recursive: true);
-    }
+    await _ensureDirectory(directory);
     final base = buildFileName(
       video.title,
       video.id,
@@ -355,9 +351,17 @@ class DownloadService extends ChangeNotifier {
       await output.delete();
     }
 
-    final session = await FFmpegKit.execute(
-      '-i ${_escape(source.path)} -vn -acodec libmp3lame -q:a 2 ${_escape(output.path)}',
-    );
+    final session = await FFmpegKit.executeWithArguments(<String>[
+      '-i',
+      source.path,
+      '-vn',
+      '-acodec',
+      'libmp3lame',
+      '-q:a',
+      '2',
+      '-y',
+      output.path,
+    ]);
     final returnCode = await session.getReturnCode();
     if (!ReturnCode.isSuccess(returnCode)) {
       final logs = await session.getAllLogsAsString();
@@ -450,9 +454,7 @@ class DownloadService extends ChangeNotifier {
       }
 
       final directory = await _baseDirectory();
-      if (!await Directory(directory).exists()) {
-        await Directory(directory).create(recursive: true);
-      }
+      await _ensureDirectory(directory);
       final title = request.fileNameOverride ?? request.video.title;
       final fileName = buildFileName(
         title,
@@ -575,9 +577,7 @@ class DownloadService extends ChangeNotifier {
     final service = _backend;
 
     final directory = await _baseDirectory();
-    if (!await Directory(directory).exists()) {
-      await Directory(directory).create(recursive: true);
-    }
+    await _ensureDirectory(directory);
     final title = request.fileNameOverride ?? request.video.title;
     var fileName = buildFileName(title, request.video.id, request.quality.id);
     if (request.type != DownloadType.video) {
@@ -742,9 +742,7 @@ class DownloadService extends ChangeNotifier {
     }
 
     final directory = '${await _baseDirectory()}/thumbnails';
-    if (!await Directory(directory).exists()) {
-      await Directory(directory).create(recursive: true);
-    }
+    await _ensureDirectory(directory);
 
     final response = await _dio.get<List<int>>(
       url,
@@ -910,11 +908,16 @@ class DownloadService extends ChangeNotifier {
           response.headers.value(Headers.contentLengthHeader) ?? '',
         ) ??
         0;
-    final total = existing + contentLength;
+    // Only append when the server actually honored the Range request (206).
+    // If it ignored the header and returned the whole body (200), appending
+    // would duplicate the leading bytes and corrupt the file — restart instead.
+    final resumed = existing > 0 && response.statusCode == 206;
+    final effectiveExisting = resumed ? existing : 0;
+    final total = effectiveExisting + contentLength;
     final sink = partFile.openWrite(
-      mode: existing > 0 ? FileMode.append : FileMode.write,
+      mode: resumed ? FileMode.append : FileMode.write,
     );
-    var received = existing;
+    var received = effectiveExisting;
     var lastEmit = DateTime.now();
 
     try {
@@ -1013,9 +1016,20 @@ class DownloadService extends ChangeNotifier {
   }
 
   Future<void> _extractAudioFile(String inputPath, String outputPath) async {
-    final session = await FFmpegKit.execute(
-      '-i ${_escape(inputPath)} -vn -acodec libmp3lame -q:a 2 -y ${_escape(outputPath)}',
-    );
+    await _ensureDirectory(_directoryOf(outputPath));
+    // Pass arguments as a list: a single command string is split on spaces,
+    // which breaks any file name that contains them (most niconico titles do).
+    final session = await FFmpegKit.executeWithArguments(<String>[
+      '-i',
+      inputPath,
+      '-vn',
+      '-acodec',
+      'libmp3lame',
+      '-q:a',
+      '2',
+      '-y',
+      outputPath,
+    ]);
     final returnCode = await session.getReturnCode();
     if (!ReturnCode.isSuccess(returnCode)) {
       final logs = await session.getAllLogsAsString();
@@ -1285,9 +1299,7 @@ class DownloadService extends ChangeNotifier {
     }
     try {
       final directory = await _baseDirectory();
-      if (!await Directory(directory).exists()) {
-        await Directory(directory).create(recursive: true);
-      }
+      await _ensureDirectory(directory);
       final file = File('$directory/history.json');
       if (await file.exists()) {
         await file.copy('$directory/history.json.bak');
@@ -1334,10 +1346,25 @@ class DownloadService extends ChangeNotifier {
         .where((line) => line.isNotEmpty)
         .toList();
     if (lines.isEmpty) return AppStrings.processingFailed;
-    return AppStrings.processingFailed;
+    // Surface the real reason (e.g. "No such file or directory") instead of a
+    // generic message, so failures can actually be diagnosed.
+    final last = lines.last;
+    return last.length > 160 ? '${last.substring(0, 160)}…' : last;
   }
 
-  static String _escape(String path) => path.replaceAll("'", r"'\''");
+  /// Creates [path] (and parents) if missing, retrying once on a transient
+  /// failure. Used before every write so a "creation failed" error does not
+  /// abort an otherwise valid download.
+  Future<void> _ensureDirectory(String path) async {
+    final dir = Directory(path);
+    if (await dir.exists()) return;
+    try {
+      await dir.create(recursive: true);
+    } catch (_) {
+      await dir.parent.create(recursive: true);
+      await dir.create(recursive: true);
+    }
+  }
 }
 
 class _DownloadJob {

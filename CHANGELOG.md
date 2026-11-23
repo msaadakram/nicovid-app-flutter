@@ -4,6 +4,22 @@ All notable changes to NicoVid are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows the Flutter/Play Store convention (`versionName+versionCode`).
 
+## [1.2.6+18] — 2026-11-23
+
+### Fixed
+- **Audio downloads failing** ("file system / creation failed"): FFmpeg commands
+  were built as a single space-joined string, so any file name containing spaces
+  (most niconico titles) was split into wrong arguments and the MP3 extraction
+  aborted. Audio extraction now passes arguments as a list, which handles
+  spaces and special characters correctly.
+- FFmpeg failures now report the **real error line** instead of a generic
+  "Processing failed", so problems can be diagnosed.
+- Directory creation is retried and hardened before every write, so a transient
+  "creation failed" no longer aborts a valid download.
+- Resuming a download no longer corrupts the file when the server ignores the
+  Range header (returns 200 instead of 206): the transfer restarts cleanly
+  instead of appending duplicate bytes.
+
 ## [1.2.5+17] — 2026-11-23
 
 ### Changed
