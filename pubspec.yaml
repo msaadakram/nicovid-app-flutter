@@ -2,7 +2,7 @@ name: nicovid
 description: "NicoVid - Niconico video downloader for Android."
 publish_to: 'none'
 
-version: 1.2.6+18
+version: 1.2.7+19
 
 environment:
   sdk: ^3.13.4
@@ -17,6 +17,7 @@ dependencies:
   cached_network_image: ^4.0.6
   dio: ^5.11.1
   ffmpeg_kit_flutter_new: ^4.6.8
+  flutter_local_notifications: ^19.0.0
   gal: ^2.3.3
   intl: ^0.20.3
   open_filex: ^5.0.0

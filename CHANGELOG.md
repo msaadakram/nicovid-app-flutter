@@ -4,6 +4,17 @@ All notable changes to NicoVid are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows the Flutter/Play Store convention (`versionName+versionCode`).
 
+## [1.2.7+19] — 2026-11-23
+
+### Added
+- **Device notifications for downloads.** A live progress notification shows
+  the title and percent while a file transfers (indeterminate while preparing),
+  then a "Saved to Downloads" notification on completion, or the error message
+  on failure. Canceling dismisses the notification.
+- Progress notifications are throttled to whole-percent changes and use a
+  low-importance channel so they update silently without alerting each tick.
+- Requests the Android 13+ notification permission on the first download.
+
 ## [1.2.6+18] — 2026-11-23
 
 ### Fixed

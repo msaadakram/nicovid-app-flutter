@@ -15,6 +15,7 @@ import 'package:path_provider/path_provider.dart';
 import '../models/download_item.dart';
 import '../models/nico_video.dart';
 import 'backend_niconico_service.dart';
+import 'notification_service.dart';
 import 'preferences_service.dart';
 import '../models/transcript.dart';
 import '../core/app_strings.dart';
@@ -60,6 +61,7 @@ class DownloadService extends ChangeNotifier {
     String? baseDirectory,
     this.preferences,
     BackendNiconicoService? backendService,
+    this.notifications,
   }) : _dio = dio ?? Dio(),
        _baseDirectoryOverride = baseDirectory,
        _backend = backendService ?? BackendNiconicoService();
@@ -68,6 +70,10 @@ class DownloadService extends ChangeNotifier {
   final String? _baseDirectoryOverride;
   final PreferencesService? preferences;
   final BackendNiconicoService _backend;
+
+  /// Optional device notification hook (live progress + completion). Null in
+  /// tests and on platforms without notifications.
+  final NotificationService? notifications;
 
   final Map<String, _DownloadJob> _jobs = {};
   final List<DownloadItem> _history = [];
@@ -127,6 +133,8 @@ class DownloadService extends ChangeNotifier {
       onProgress: onProgress,
     );
     _jobs[id] = job;
+    final notifier = notifications;
+    if (notifier != null) unawaited(notifier.ensurePermission());
     unawaited(_run(job));
     return id;
   }
@@ -1138,6 +1146,7 @@ class DownloadService extends ChangeNotifier {
   void _update(_DownloadJob job, DownloadProgress progress) {
     job.progress = progress;
     job.onProgress?.call(progress);
+    _notify(job, progress);
     if (progress.status == DownloadStatus.completed &&
         !job.completionRegistered) {
       final path = job.outputPath;
@@ -1155,6 +1164,39 @@ class DownloadService extends ChangeNotifier {
       }
     }
     notifyListeners();
+  }
+
+  /// Drives the device notification for a job: live progress while active,
+  /// then a completion/failure result. Best-effort and throttled.
+  void _notify(_DownloadJob job, DownloadProgress progress) {
+    final notifier = notifications;
+    if (notifier == null) return;
+    switch (progress.status) {
+      case DownloadStatus.completed:
+        notifier.completed(job.id, progress.title);
+      case DownloadStatus.failed:
+        notifier.failed(
+          job.id,
+          progress.title,
+          progress.errorMessage ?? AppStrings.statusDownloadFailed,
+        );
+      case DownloadStatus.canceled:
+        notifier.canceled(job.id);
+      case DownloadStatus.queued:
+        notifier.progress(job.id, progress.title, 0, indeterminate: true);
+      case DownloadStatus.downloading:
+      case DownloadStatus.paused:
+      case DownloadStatus.processing:
+        final indeterminate = progress.status == DownloadStatus.processing
+            ? progress.serverProgress <= 0
+            : progress.totalBytes <= 0;
+        notifier.progress(
+          job.id,
+          progress.title,
+          progress.percent,
+          indeterminate: indeterminate,
+        );
+    }
   }
 
   MediaType _typeForJob(_DownloadJob job) {

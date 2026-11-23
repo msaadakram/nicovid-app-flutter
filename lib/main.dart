@@ -5,6 +5,7 @@ import 'app.dart';
 import 'core/app_strings.dart';
 import 'services/download_service.dart';
 import 'services/niconico_service.dart';
+import 'services/notification_service.dart';
 import 'services/preferences_service.dart';
 
 Future<void> main() async {
@@ -19,7 +20,12 @@ Future<void> main() async {
   // in the right language.
   AppStrings.language = preferences.appLanguage;
   final niconicoService = NiconicoService();
-  final downloadService = DownloadService(preferences: preferences);
+  final notificationService = NotificationService();
+  await notificationService.init();
+  final downloadService = DownloadService(
+    preferences: preferences,
+    notifications: notificationService,
+  );
   await downloadService.loadHistory();
 
   runApp(
