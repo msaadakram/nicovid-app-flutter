@@ -72,6 +72,11 @@ class DownloadService extends ChangeNotifier {
   final List<DownloadItem> _history = [];
   bool _historyLoaded = false;
 
+  /// Serializes writes to history.json. Two downloads finishing at the same
+  /// time used to write the file concurrently, which could leave a truncated
+  /// JSON file and make every saved item disappear on the next launch.
+  Future<void>? _historyWrite;
+
   List<DownloadProgress> get activeDownloads {
     final jobs = _jobs.values
         .where(
@@ -402,20 +407,30 @@ class DownloadService extends ChangeNotifier {
   Future<void> loadHistory() async {
     if (_historyLoaded) return;
     _historyLoaded = true;
-    try {
-      final file = File('${await _baseDirectory()}/history.json');
-      if (!await file.exists()) return;
-      final raw = await file.readAsString();
-      final decoded = jsonDecode(raw) as List<dynamic>;
-      _history
-        ..clear()
-        ..addAll(
-          decoded.map(
-            (entry) => DownloadItem.fromJson(entry as Map<String, dynamic>),
-          ),
-        );
-    } catch (_) {
-      _history.clear();
+    final directory = await _baseDirectory();
+    // Prefer the main file, but fall back to the last good backup when a write
+    // was interrupted (app killed mid-write, storage full, etc.).
+    for (final name in const <String>['history.json', 'history.json.bak']) {
+      try {
+        final file = File('$directory/$name');
+        if (!await file.exists()) continue;
+        final decoded = jsonDecode(await file.readAsString()) as List<dynamic>;
+        final loaded = decoded
+            .map(
+              (entry) => DownloadItem.fromJson(entry as Map<String, dynamic>),
+            )
+            .toList();
+        // Never discard items that were added to this service before the load
+        // finished (e.g. a download that completed during app startup).
+        final loadedIds = loaded.map((item) => item.id).toSet();
+        _history.removeWhere((item) => loadedIds.contains(item.id));
+        _history.insertAll(0, loaded);
+        _history.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        notifyListeners();
+        return;
+      } catch (_) {
+        // Try the backup file next.
+      }
     }
   }
 
@@ -464,20 +479,14 @@ class DownloadService extends ChangeNotifier {
           throw Exception(AppStrings.audioFileEmpty);
         }
         final audioSize = await audioFile.length();
-        final item = DownloadItem(
-          id: 'audio_${DateTime.now().microsecondsSinceEpoch}',
-          title: '${_baseNameOf(audioPath)} (MP3)',
+        job.outputPath = audioPath;
+        await _registerCompletedFile(
+          job,
           filePath: audioPath,
           type: MediaType.audio,
-          sizeBytes: audioSize,
-          createdAt: DateTime.now(),
-          durationSeconds: request.video.durationSeconds,
-          sourceUrl: request.video.sourceUrl,
-          videoId: request.video.id,
+          title: '${_baseNameOf(audioPath)} (MP3)',
           qualityLabel: 'MP3',
         );
-        _history.insert(0, item);
-        await _persistHistory();
         _update(
           job,
           job.progress.copyWith(
@@ -511,46 +520,34 @@ class DownloadService extends ChangeNotifier {
         final audioFile = File(audioPath);
         if (await audioFile.exists()) {
           await output.delete();
-          final item = DownloadItem(
-            id: 'audio_${DateTime.now().microsecondsSinceEpoch}',
-            title: '${_baseNameOf(outputPath)} (MP3)',
+          job.outputPath = audioPath;
+          final audioSize = await audioFile.length();
+          await _registerCompletedFile(
+            job,
             filePath: audioPath,
             type: MediaType.audio,
-            sizeBytes: await audioFile.length(),
-            createdAt: DateTime.now(),
-            durationSeconds: request.video.durationSeconds,
-            sourceUrl: request.video.sourceUrl,
-            videoId: request.video.id,
+            title: '${_baseNameOf(outputPath)} (MP3)',
             qualityLabel: 'MP3',
           );
-          _history.insert(0, item);
-          await _persistHistory();
           _update(
             job,
             job.progress.copyWith(
               status: DownloadStatus.completed,
-              receivedBytes: item.sizeBytes,
-              totalBytes: item.sizeBytes,
+              receivedBytes: audioSize,
+              totalBytes: audioSize,
             ),
           );
           return;
         }
       }
 
-      final item = DownloadItem(
-        id: 'item_${DateTime.now().microsecondsSinceEpoch}',
-        title: _baseNameOf(outputPath),
+      await _registerCompletedFile(
+        job,
         filePath: outputPath,
         type: MediaType.video,
-        sizeBytes: size,
-        createdAt: DateTime.now(),
-        durationSeconds: request.video.durationSeconds,
-        sourceUrl: request.video.sourceUrl,
-        videoId: request.video.id,
+        title: _baseNameOf(outputPath),
         qualityLabel: request.quality.label,
       );
-      _history.insert(0, item);
-      await _persistHistory();
       _update(
         job,
         job.progress.copyWith(
@@ -713,28 +710,19 @@ class DownloadService extends ChangeNotifier {
     }
     final size = await output.length();
 
-    final item = DownloadItem(
-      id: request.type == DownloadType.audio
-          ? 'audio_${DateTime.now().microsecondsSinceEpoch}'
-          : 'item_${DateTime.now().microsecondsSinceEpoch}',
-      title: request.type == DownloadType.audio
-          ? '${_baseNameOf(outputPath)} (MP3)'
-          : _baseNameOf(outputPath),
+    await _registerCompletedFile(
+      job,
       filePath: outputPath,
       type: request.type == DownloadType.audio
           ? MediaType.audio
           : MediaType.video,
-      sizeBytes: size,
-      createdAt: DateTime.now(),
-      durationSeconds: request.video.durationSeconds,
-      sourceUrl: request.video.sourceUrl,
-      videoId: request.video.id,
+      title: request.type == DownloadType.audio
+          ? '${_baseNameOf(outputPath)} (MP3)'
+          : _baseNameOf(outputPath),
       qualityLabel: request.type == DownloadType.audio
           ? 'MP3'
           : request.quality.label,
     );
-    _history.insert(0, item);
-    await _persistHistory();
     _update(
       job,
       job.progress.copyWith(
@@ -786,19 +774,16 @@ class DownloadService extends ChangeNotifier {
     await file.writeAsBytes(bytes, flush: true);
     final size = bytes.length;
 
-    final item = DownloadItem(
-      id: 'image_${DateTime.now().microsecondsSinceEpoch}',
-      title: '${_baseNameOf(outputPath)} (${AppStrings.thumbnailLabel})',
+    job.outputPath = outputPath;
+    await _registerCompletedFile(
+      job,
       filePath: outputPath,
       type: MediaType.image,
-      sizeBytes: size,
-      createdAt: DateTime.now(),
+      title: '${_baseNameOf(outputPath)} (${AppStrings.thumbnailLabel})',
+      qualityLabel: extension.toUpperCase(),
       sourceUrl: video.sourceUrl,
       videoId: video.id,
-      qualityLabel: extension.toUpperCase(),
     );
-    _history.insert(0, item);
-    await _persistHistory();
 
     _update(
       job,
@@ -1051,10 +1036,79 @@ class DownloadService extends ChangeNotifier {
     );
   }
 
+  /// Registers a finished file in the Downloads list exactly once.
+  ///
+  /// Every completion path (direct download, ffmpeg/backend job, audio,
+  /// thumbnail) funnels through here so a finished video can never be left
+  /// out of the list just because one branch forgot to record it.
+  Future<void> _registerCompletedFile(
+    _DownloadJob job, {
+    required String filePath,
+    required MediaType type,
+    required String title,
+    required String qualityLabel,
+    int? durationSeconds,
+    String? sourceUrl,
+    String? videoId,
+  }) async {
+    // Never write history before it has been read: an early completion must
+    // not overwrite entries saved by a previous session.
+    await loadHistory();
+    if (_history.any((item) => item.filePath == filePath)) return;
+    final file = File(filePath);
+    if (!await file.exists()) return;
+    final size = await file.length();
+    if (size <= 0) return;
+
+    _history.insert(
+      0,
+      DownloadItem(
+        id: '${type.name}_${DateTime.now().microsecondsSinceEpoch}',
+        title: title,
+        filePath: filePath,
+        type: type,
+        sizeBytes: size,
+        createdAt: DateTime.now(),
+        durationSeconds: durationSeconds ?? job.request.video.durationSeconds,
+        sourceUrl: sourceUrl ?? job.request.video.sourceUrl,
+        videoId: videoId ?? job.request.video.id,
+        qualityLabel: qualityLabel,
+      ),
+    );
+    job.completionRegistered = true;
+    await _persistHistory();
+    notifyListeners();
+  }
+
+  /// Safety net for the UI: whenever a job reaches the completed state, make
+  /// sure a history entry for its output file actually exists. This covers
+  /// branches that write a file but were interrupted before recording it.
   void _update(_DownloadJob job, DownloadProgress progress) {
     job.progress = progress;
     job.onProgress?.call(progress);
+    if (progress.status == DownloadStatus.completed &&
+        !job.completionRegistered) {
+      final path = job.outputPath;
+      if (path != null) {
+        job.completionRegistered = true;
+        unawaited(
+          _registerCompletedFile(
+            job,
+            filePath: path,
+            type: _typeForJob(job),
+            title: _baseNameOf(path),
+            qualityLabel: job.request.quality.label,
+          ),
+        );
+      }
+    }
     notifyListeners();
+  }
+
+  MediaType _typeForJob(_DownloadJob job) {
+    if (job.isThumbnail) return MediaType.image;
+    if (job.request.type == DownloadType.audio) return MediaType.audio;
+    return MediaType.video;
   }
 
   // ── transcripts ──────────────────────────────────────────────
@@ -1180,18 +1234,31 @@ class DownloadService extends ChangeNotifier {
   }
 
   Future<void> _persistHistory() async {
+    // Snapshot the list now: a download may finish while an earlier write is
+    // still in flight, and each writer must persist its own view of history.
+    final snapshot = jsonEncode(_history.map((item) => item.toJson()).toList());
+    final previous = _historyWrite;
+    final completer = Completer<void>();
+    _historyWrite = completer.future;
+    if (previous != null) {
+      try {
+        await previous;
+      } catch (_) {}
+    }
     try {
       final directory = await _baseDirectory();
       if (!await Directory(directory).exists()) {
         await Directory(directory).create(recursive: true);
       }
       final file = File('$directory/history.json');
-      await file.writeAsString(
-        jsonEncode(_history.map((item) => item.toJson()).toList()),
-      );
+      if (await file.exists()) {
+        await file.copy('$directory/history.json.bak');
+      }
+      await file.writeAsString(snapshot, flush: true);
     } catch (_) {
-      return;
+      // History still lives in memory; the next successful write repairs it.
     }
+    if (!completer.isCompleted) completer.complete();
   }
 
   Future<String> _baseDirectory() async {
@@ -1260,6 +1327,7 @@ class _DownloadJob {
   FFmpegSession? ffmpegSession;
   File? partFile;
   String? outputPath;
+  bool completionRegistered = false;
   bool cancelRequested = false;
   bool pauseRequested = false;
 

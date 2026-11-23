@@ -4,6 +4,22 @@ All notable changes to NicoVid are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows the Flutter/Play Store convention (`versionName+versionCode`).
 
+## [1.2.3+15] — 2026-11-23
+
+### Fixed
+- Completed videos are now always written to the Downloads list, including
+  when a download finishes before history has been loaded (previously that
+  write could overwrite entries saved by an earlier session).
+- The Downloads tab now reacts immediately to download-service notifications
+  instead of waiting for its 500 ms polling tick, so a finished video shows up
+  in the list the moment it is saved.
+- History.json writes are serialized and flushed, with a rotating backup.
+  A truncated main file now falls back to the backup instead of wiping the
+  whole saved list on the next launch.
+- All completion paths (direct, FFmpeg, backend, audio, thumbnail) share one
+  registration helper with a safety net: a finished file is never left out of
+  the list because one branch skipped recording it.
+
 ## [1.2.2+14] — 2026-11-23
 
 ### Fixed

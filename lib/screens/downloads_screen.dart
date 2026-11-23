@@ -36,41 +36,53 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   bool _newestFirst = true;
   String _query = '';
   Timer? _timer;
+  int _lastSignature = -1;
 
   @override
   void initState() {
     super.initState();
-    int last = -1;
-    _timer = Timer.periodic(const Duration(milliseconds: 500), (_) {
-      if (!mounted) return;
-      final active = widget.downloadService.activeDownloads;
-      final signature = Object.hashAll(<Object>[
-        active.length,
-        widget.downloadService.history.length,
-        for (final job in active) ...<Object>[
-          job.id,
-          job.status.index,
-          job.receivedBytes,
-          job.totalBytes,
-          job.speedBytesPerSecond.round(),
-          job.serverProcessing,
-          job.serverProgress.clamp(0, 99).round(),
-          job.serverReceivedBytes,
-          job.serverTotalBytes,
-          job.transcriptState.index,
-          job.transcriptProgress.round(),
-        ],
-      ]);
-      if (signature == last) return;
-      last = signature;
-      setState(() {});
-    });
+    // A completed download notifies its listeners immediately. Reacting to
+    // that notification (instead of relying only on the polling timer) is what
+    // guarantees a finished video appears in the list right away.
+    widget.downloadService.addListener(_onServiceChanged);
+    _timer = Timer.periodic(
+      const Duration(milliseconds: 500),
+      (_) => _refreshIfChanged(),
+    );
   }
 
   @override
   void dispose() {
+    widget.downloadService.removeListener(_onServiceChanged);
     _timer?.cancel();
     super.dispose();
+  }
+
+  void _onServiceChanged() => _refreshIfChanged();
+
+  void _refreshIfChanged() {
+    if (!mounted) return;
+    final active = widget.downloadService.activeDownloads;
+    final signature = Object.hashAll(<Object>[
+      active.length,
+      widget.downloadService.history.length,
+      for (final job in active) ...<Object>[
+        job.id,
+        job.status.index,
+        job.receivedBytes,
+        job.totalBytes,
+        job.speedBytesPerSecond.round(),
+        job.serverProcessing,
+        job.serverProgress.clamp(0, 99).round(),
+        job.serverReceivedBytes,
+        job.serverTotalBytes,
+        job.transcriptState.index,
+        job.transcriptProgress.round(),
+      ],
+    ]);
+    if (signature == _lastSignature) return;
+    _lastSignature = signature;
+    setState(() {});
   }
 
   List<DownloadItem> get _items {
