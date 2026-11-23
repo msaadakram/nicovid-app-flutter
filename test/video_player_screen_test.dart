@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nicovid/core/app_strings.dart';
 import 'package:nicovid/core/app_theme.dart';
@@ -27,7 +28,7 @@ void main() {
     viewCount: 10,
     commentCount: 0,
     likeCount: 0,
-    tags: const [],
+    tags: const ['tag1', 'tag2'],
     qualities: const [
       NicoQuality(
         id: '720',
@@ -92,4 +93,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.descriptionCopied), findsOneWidget);
   });
+
+  testWidgets(
+    'more menu copies tags and paths and reports missing thumbnails',
+    (tester) async {
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(() {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        );
+      });
+
+      await pumpPlayer(tester);
+
+      await tester.tap(find.byIcon(Icons.more_vert_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AppStrings.copyHashtag));
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.tagsCopied), findsOneWidget);
+      expect(copied, '#tag1 #tag2');
+
+      await tester.tap(find.byIcon(Icons.more_vert_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AppStrings.downloadThumbnail));
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.noThumbnail), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.more_vert_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AppStrings.copyDownloadFolderPath));
+      await tester.pumpAndSettle();
+      expect(find.text(AppStrings.downloadFolderPathCopied), findsOneWidget);
+      expect(copied, AppStrings.internalStoragePath);
+    },
+  );
 }

@@ -66,4 +66,55 @@ void main() {
     expect(find.text(AppStrings.settings), findsOneWidget);
     expect(find.text(AppStrings.platformNiconico), findsOneWidget);
   });
+
+  testWidgets('settings updates audio, transcript and storage options', (
+    tester,
+  ) async {
+    final preferences = await PreferencesService.load();
+    final service = DownloadService(
+      baseDirectory: '/tmp/nicovid-settings-test',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: SettingsScreen(
+            preferences: preferences,
+            downloadService: service,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Audio quality picker persists the chosen bitrate.
+    await tester.ensureVisible(find.text(AppStrings.audioQuality));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.audioQuality));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.audioBitrate), findsOneWidget);
+    await tester.tap(find.text('320 kbps'));
+    await tester.pumpAndSettle();
+    expect(preferences.audioQuality, '320');
+    expect(find.text('320 kbps · MP3'), findsOneWidget);
+
+    // Transcript source language picker.
+    await tester.ensureVisible(find.text(AppStrings.sourceLanguage));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.sourceLanguage));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.spokenLanguage), findsOneWidget);
+    await tester.tap(find.text(AppStrings.languageEnglish).last);
+    await tester.pumpAndSettle();
+    expect(preferences.transcriptLanguage, 'en');
+
+    // Storage row explains the app-managed download path.
+    await tester.ensureVisible(find.text(AppStrings.downloadsPathTitle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.downloadsPathTitle));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.settingsDefaultPath), findsOneWidget);
+    expect(find.text(AppStrings.appVersion), findsOneWidget);
+  });
 }
