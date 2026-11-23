@@ -10,6 +10,7 @@ class PreferencesService extends ChangeNotifier {
   final SharedPreferences _prefs;
 
   static const String _keyAutoDownload = 'auto_download';
+  static const String _keyAutoSaveToDevice = 'auto_save_to_device';
   static const String _keyDefaultQuality = 'default_quality';
   static const String _keyAudioFormat = 'audio_format';
   static const String _keyAudioQuality = 'audio_quality';
@@ -29,8 +30,7 @@ class PreferencesService extends ChangeNotifier {
       AppLanguage.fromCode(_prefs.getString(_keyAppLanguage));
 
   /// False on the very first launch, before the language picker is answered.
-  bool get hasChosenLanguage =>
-      _prefs.getBool(_keyLanguageChosen) ?? false;
+  bool get hasChosenLanguage => _prefs.getBool(_keyLanguageChosen) ?? false;
 
   /// Stores the picked interface language and marks onboarding as done.
   Future<void> setAppLanguage(AppLanguage language) async {
@@ -69,6 +69,16 @@ class PreferencesService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// When true (the default), finished videos/audio/images are also copied to
+  /// the device's public Downloads/NicoVid folder so they show up in the
+  /// system Files app, not just inside NicoVid.
+  bool get autoSaveToDevice => _prefs.getBool(_keyAutoSaveToDevice) ?? true;
+
+  Future<void> setAutoSaveToDevice(bool value) async {
+    await _prefs.setBool(_keyAutoSaveToDevice, value);
+    notifyListeners();
+  }
+
   String get defaultQualityId => _prefs.getString(_keyDefaultQuality) ?? 'best';
 
   Future<void> setDefaultQuality(String value) async {
@@ -76,7 +86,8 @@ class PreferencesService extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<String> get parseHistory => _prefs.getStringList(_keyHistory) ?? const [];
+  List<String> get parseHistory =>
+      _prefs.getStringList(_keyHistory) ?? const [];
 
   Future<void> addParseHistory(String url) async {
     final items = parseHistory.where((item) => item != url).toList();

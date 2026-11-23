@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_kit.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:ffmpeg_kit_flutter_new/ffmpeg_session.dart';
 import 'package:ffmpeg_kit_flutter_new/return_code.dart';
 import 'package:ffmpeg_kit_flutter_new/statistics.dart';
@@ -1060,25 +1061,61 @@ class DownloadService extends ChangeNotifier {
     final size = await file.length();
     if (size <= 0) return;
 
-    _history.insert(
-      0,
-      DownloadItem(
-        id: '${type.name}_${DateTime.now().microsecondsSinceEpoch}',
-        title: title,
-        filePath: filePath,
-        type: type,
-        sizeBytes: size,
-        createdAt: DateTime.now(),
-        durationSeconds: durationSeconds ?? job.request.video.durationSeconds,
-        sourceUrl: sourceUrl ?? job.request.video.sourceUrl,
-        videoId: videoId ?? job.request.video.id,
-        qualityLabel: qualityLabel,
-      ),
+    final item = DownloadItem(
+      id: '${type.name}_${DateTime.now().microsecondsSinceEpoch}',
+      title: title,
+      filePath: filePath,
+      type: type,
+      sizeBytes: size,
+      createdAt: DateTime.now(),
+      durationSeconds: durationSeconds ?? job.request.video.durationSeconds,
+      sourceUrl: sourceUrl ?? job.request.video.sourceUrl,
+      videoId: videoId ?? job.request.video.id,
+      qualityLabel: qualityLabel,
     );
+    _history.insert(0, item);
     job.completionRegistered = true;
     await _persistHistory();
     notifyListeners();
+    // Also place the file where the user can actually find it on the device
+    // (public Downloads/NicoVid). Best-effort: never fail the download over it.
+    unawaited(_exportToDevice(item));
   }
+
+  static const MethodChannel _storageChannel = MethodChannel('nicovid/storage');
+
+  /// Copies a finished media file into the device's public Downloads/NicoVid
+  /// folder via the platform MediaStore bridge. The app-private copy stays in
+  /// place for in-app playback and history.
+  Future<void> _exportToDevice(DownloadItem item) async {
+    if (!(preferences?.autoSaveToDevice ?? true)) return;
+    if (item.type == MediaType.subtitle) return;
+    try {
+      final result = await _storageChannel.invokeMethod<Map<dynamic, dynamic>>(
+        'saveToDownloads',
+        <String, dynamic>{
+          'path': item.filePath,
+          'fileName': _fileNameWithExtension(item.filePath),
+          'mimeType': _mimeTypeFor(item.type),
+          'subDir': 'NicoVid',
+        },
+      );
+      if (result != null && result['success'] != true) {
+        // Surface nothing fatal; the file is still saved inside the app.
+        return;
+      }
+    } catch (_) {
+      // Channel unavailable (tests/desktop) or permission denied: keep the
+      // in-app copy. The user can still export manually from the file menu.
+    }
+  }
+
+  static String _mimeTypeFor(MediaType type) => switch (type) {
+    MediaType.video => 'video/mp4',
+    MediaType.audio => 'audio/mpeg',
+    MediaType.image => 'image/jpeg',
+    MediaType.subtitle => 'text/plain',
+  };
 
   /// Safety net for the UI: whenever a job reaches the completed state, make
   /// sure a history entry for its output file actually exists. This covers

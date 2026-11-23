@@ -267,7 +267,7 @@ class AppStrings {
   static String get moreAppName => _t('More Apps', '他のアプリ');
   static String get privacyPolicy => _t('Privacy Policy', 'プライバシーポリシー');
   static String get termsOfService => _t('Terms of Service', '利用規約');
-  static String get appVersion => _t('Version 1.2.1', 'バージョン 1.2.1');
+  static String get appVersion => _t('Version 1.2.4', 'バージョン 1.2.4');
   static String get settingsDownloadDefaults =>
       _t('DOWNLOAD DEFAULTS', 'ダウンロードの既定値');
   static String get sectionLanguage => _t('LANGUAGE', '言語');
@@ -277,6 +277,12 @@ class AppStrings {
   static String get settingsStorageDevice => _t('STORAGE & DEVICE', 'ストレージと端末');
   static String get downloadsPathTitle =>
       _t('Downloads / NicoVid', 'ダウンロード / NicoVid');
+  static String get saveToDeviceTitle =>
+      _t('Save to device Downloads', '端末のダウンロードに保存');
+  static String get saveToDeviceDesc => _t(
+    'Also copy finished files to Download/NicoVid so they appear in your Files app',
+    '完了したファイルを Download/NicoVid にもコピーし、ファイルアプリに表示します',
+  );
   static String get privacyTerms => _t('Privacy & terms', 'プライバシーと規約');
   static String get helpSupport => _t('Help & support', 'ヘルプとサポート');
   static String get audioQuality => _t('Audio quality', '音声品質');

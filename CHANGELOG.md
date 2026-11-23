@@ -4,6 +4,20 @@ All notable changes to NicoVid are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows the Flutter/Play Store convention (`versionName+versionCode`).
 
+## [1.2.4+16] — 2026-11-23
+
+### Fixed
+- Completed downloads are now actually saved where you can find them on the
+  device. Previously files were written only to NicoVid's private app folder
+  (invisible to the system Files/Gallery apps) even though the UI said
+  "Internal Storage/Download/NicoVid".
+- Added a native MediaStore bridge (`nicovid/storage`) that copies every
+  finished video/audio/image into the public **Download/NicoVid** folder on
+  completion, so it shows up in the device Files app. The in-app copy is kept
+  for playback and history.
+- New Settings toggle "Save to device Downloads" (on by default). The export
+  is best-effort: a permission/storage failure never fails the download.
+
 ## [1.2.3+15] — 2026-11-23
 
 ### Fixed

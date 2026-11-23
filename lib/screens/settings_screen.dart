@@ -111,6 +111,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 subtitle: AppStrings.usedByNicoVid(_usedMb),
                 onTap: () => _toast(AppStrings.settingsDefaultPath),
               ),
+              _switchRow(
+                icon: Icons.save_alt_rounded,
+                title: AppStrings.saveToDeviceTitle,
+                subtitle: AppStrings.saveToDeviceDesc,
+                value: widget.preferences.autoSaveToDevice,
+                onChanged: (value) =>
+                    widget.preferences.setAutoSaveToDevice(value),
+              ),
             ]),
             _sectionLabel(AppStrings.sectionSupportAbout),
             _card([
