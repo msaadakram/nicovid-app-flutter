@@ -355,6 +355,70 @@ void main() {
       expect(service.history.first.id, item.id);
       expect(service.hasTranscript(video.id), isTrue);
     });
+
+    test('marks a download failed when the server returns an error', () async {
+      final dio = Dio()..httpClientAdapter = _FailingVideoAdapter();
+      final service = DownloadService(dio: dio, baseDirectory: tempDir.path);
+      final quality = const NicoQuality(
+        id: '720',
+        label: 'HD 720p',
+        videoUrl: 'https://example.test/missing.mp4',
+      );
+
+      final jobId = await service.startDownload(
+        DownloadRequest(video: video, quality: quality),
+      );
+      await _waitUntil(
+        () => service.progressFor(jobId)?.status == DownloadStatus.failed,
+      );
+
+      expect(service.progressFor(jobId)?.errorMessage, isNotNull);
+      expect(service.history, isEmpty);
+      expect(service.activeDownloads, isEmpty);
+    });
+
+    test('renameFile moves the file and updates the history entry', () async {
+      final service = DownloadService(baseDirectory: tempDir.path);
+      final item = await service.saveTranscript(
+        video,
+        const TranscriptResult(
+          source: TranscriptSource.subtitles,
+          cues: [
+            TranscriptCue(
+              start: Duration(seconds: 1),
+              end: Duration(seconds: 2),
+              text: 'Hello',
+            ),
+          ],
+          extension: 'txt',
+          title: 'Old name',
+        ),
+      );
+
+      await service.renameFile(item, 'New name');
+
+      expect(File(item.filePath).existsSync(), isFalse);
+      expect(service.history.first.title, 'New name');
+      expect(File(service.history.first.filePath).existsSync(), isTrue);
+      expect(service.history.first.filePath, contains('New name'));
+    });
+
+    test('extractAudio rejects non-video items', () async {
+      final service = DownloadService(baseDirectory: tempDir.path);
+      final audioItem = DownloadItem(
+        id: 'audio',
+        title: 'An audio file',
+        filePath: '/tmp/audio.mp3',
+        type: MediaType.audio,
+        sizeBytes: 1,
+        createdAt: DateTime(2026),
+      );
+
+      await expectLater(
+        () => service.extractAudio(audioItem),
+        throwsA(isA<Exception>()),
+      );
+    });
   });
 }
 
@@ -376,6 +440,26 @@ class _VideoAdapter implements HttpClientAdapter {
       headers: <String, List<String>>{
         Headers.contentLengthHeader: <String>['4'],
         Headers.contentTypeHeader: <String>['video/mp4'],
+      },
+    );
+  }
+}
+
+class _FailingVideoAdapter implements HttpClientAdapter {
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return ResponseBody.fromString(
+      'not found',
+      404,
+      headers: <String, List<String>>{
+        Headers.contentTypeHeader: <String>['text/plain'],
       },
     );
   }

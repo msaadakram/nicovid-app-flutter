@@ -45,9 +45,13 @@ void main() {
         });
         return _Response(body: body, status: 200);
       });
-      final service = BackendNiconicoService(dio: Dio()..httpClientAdapter = adapter);
+      final service = BackendNiconicoService(
+        dio: Dio()..httpClientAdapter = adapter,
+      );
 
-      final info = await service.fetchInfo('https://www.nicovideo.jp/watch/sm46841796');
+      final info = await service.fetchInfo(
+        'https://www.nicovideo.jp/watch/sm46841796',
+      );
 
       expect(info.id, 'sm46841796');
       expect(info.title, '少女A covered by 冬萌ここな');
@@ -65,36 +69,44 @@ void main() {
       expect(qualities.last.id, '360p');
     });
 
-    test('startVideoDownload posts the schema and returns the job id', () async {
-      Map<String, dynamic>? capturedBody;
-      final adapter = _ScriptedAdapter((options) {
-        capturedBody = options.data as Map<String, dynamic>;
-        return _Response(
-          body: jsonEncode(<String, dynamic>{
-            'success': true,
-            'data': <String, dynamic>{
-              'jobId': 'job-123',
-              'platform': 'niconico',
-              'status': 'started',
-            },
-          }),
-          status: 202,
+    test(
+      'startVideoDownload posts the schema and returns the job id',
+      () async {
+        Map<String, dynamic>? capturedBody;
+        final adapter = _ScriptedAdapter((options) {
+          capturedBody = options.data as Map<String, dynamic>;
+          return _Response(
+            body: jsonEncode(<String, dynamic>{
+              'success': true,
+              'data': <String, dynamic>{
+                'jobId': 'job-123',
+                'platform': 'niconico',
+                'status': 'started',
+              },
+            }),
+            status: 202,
+          );
+        });
+        final service = BackendNiconicoService(
+          dio: Dio()..httpClientAdapter = adapter,
         );
-      });
-      final service = BackendNiconicoService(dio: Dio()..httpClientAdapter = adapter);
 
-      final jobId = await service.startVideoDownload(
-        'https://www.nicovideo.jp/watch/sm46841796',
-        quality: '360p',
-      );
+        final jobId = await service.startVideoDownload(
+          'https://www.nicovideo.jp/watch/sm46841796',
+          quality: '360p',
+        );
 
-      expect(jobId, 'job-123');
-      expect(capturedBody, isNotNull);
-      expect(capturedBody!['url'], 'https://www.nicovideo.jp/watch/sm46841796');
-      expect(capturedBody!['quality'], '360p');
-      expect(capturedBody!['container'], 'mp4');
-      expect(capturedBody!['format_id'], isNull);
-    });
+        expect(jobId, 'job-123');
+        expect(capturedBody, isNotNull);
+        expect(
+          capturedBody!['url'],
+          'https://www.nicovideo.jp/watch/sm46841796',
+        );
+        expect(capturedBody!['quality'], '360p');
+        expect(capturedBody!['container'], 'mp4');
+        expect(capturedBody!['format_id'], isNull);
+      },
+    );
 
     test('waitForJob throws BackendException on failed job', () async {
       final adapter = _ScriptedAdapter((options) {
@@ -102,7 +114,8 @@ void main() {
           'success': true,
           'data': <String, dynamic>{
             'jobId': 'job-9',
-            'status': options.method.toUpperCase() == 'GET' &&
+            'status':
+                options.method.toUpperCase() == 'GET' &&
                     options.path.endsWith('/result')
                 ? 'failed'
                 : 'failed',
@@ -111,7 +124,9 @@ void main() {
         });
         return _Response(body: body, status: 200);
       });
-      final service = BackendNiconicoService(dio: Dio()..httpClientAdapter = adapter);
+      final service = BackendNiconicoService(
+        dio: Dio()..httpClientAdapter = adapter,
+      );
 
       await expectLater(
         () => service.waitForJob(
@@ -122,14 +137,124 @@ void main() {
       );
     });
 
-    test('absoluteUrl keeps absolute urls and prefixes relative paths', () async {
-      final service = BackendNiconicoService();
-      expect(service.absoluteUrl('/download/a.mp4'),
-          'https://api.downforge.me/download/a.mp4');
-      expect(service.absoluteUrl('download/a.mp4'),
-          'https://api.downforge.me/download/a.mp4');
-      expect(service.absoluteUrl('https://cdn.example.com/a.mp4'),
-          'https://cdn.example.com/a.mp4');
+    test(
+      'absoluteUrl keeps absolute urls and prefixes relative paths',
+      () async {
+        final service = BackendNiconicoService();
+        expect(
+          service.absoluteUrl('/download/a.mp4'),
+          'https://api.downforge.me/download/a.mp4',
+        );
+        expect(
+          service.absoluteUrl('download/a.mp4'),
+          'https://api.downforge.me/download/a.mp4',
+        );
+        expect(
+          service.absoluteUrl('https://cdn.example.com/a.mp4'),
+          'https://cdn.example.com/a.mp4',
+        );
+      },
+    );
+
+    test('fetchInfo throws when the server response is unreadable', () async {
+      final adapter = _ScriptedAdapter(
+        (options) => _Response(
+          body: jsonEncode(<String, dynamic>{'success': false}),
+          status: 200,
+        ),
+      );
+      final service = BackendNiconicoService(
+        dio: Dio()..httpClientAdapter = adapter,
+      );
+
+      await expectLater(
+        () => service.fetchInfo('https://www.nicovideo.jp/watch/sm1'),
+        throwsA(isA<BackendException>()),
+      );
+    });
+
+    test('startAudioDownload surfaces backend job errors', () async {
+      final adapter = _ScriptedAdapter(
+        (options) => _Response(
+          body: jsonEncode(<String, dynamic>{
+            'success': false,
+            'error': <String, dynamic>{'message': 'quota exceeded'},
+          }),
+          status: 200,
+        ),
+      );
+      final service = BackendNiconicoService(
+        dio: Dio()..httpClientAdapter = adapter,
+      );
+
+      await expectLater(
+        () => service.startAudioDownload('https://www.nicovideo.jp/watch/sm1'),
+        throwsA(isA<BackendException>()),
+      );
+    });
+
+    test('waitForJob returns the completed transcript result', () async {
+      final adapter = _ScriptedAdapter((options) {
+        if (options.path.endsWith('/result')) {
+          return _Response(
+            body: jsonEncode(<String, dynamic>{
+              'success': true,
+              'data': <String, dynamic>{
+                'jobId': 'job-77',
+                'status': 'completed',
+                'filename': 'transcript.txt',
+                'size': 15,
+                'downloadUrl': 'https://api.downforge.me/dl/t.txt',
+                'transcript': 'hello world',
+              },
+            }),
+            status: 200,
+          );
+        }
+        return _Response(
+          body: jsonEncode(<String, dynamic>{
+            'success': true,
+            'data': <String, dynamic>{'jobId': 'job-77', 'status': 'completed'},
+          }),
+          status: 200,
+        );
+      });
+      final service = BackendNiconicoService(
+        dio: Dio()..httpClientAdapter = adapter,
+      );
+
+      final result = await service.waitForJob(
+        'job-77',
+        pollInterval: const Duration(milliseconds: 5),
+      );
+
+      expect(result.jobId, 'job-77');
+      expect(result.status, BackendJobStatus.completed);
+      expect(result.transcript, 'hello world');
+    });
+
+    test('waitForJob cancels through the callback', () async {
+      final adapter = _ScriptedAdapter(
+        (options) => _Response(
+          body: jsonEncode(<String, dynamic>{
+            'success': true,
+            'data': <String, dynamic>{'jobId': 'job-88', 'status': 'queued'},
+          }),
+          status: 200,
+        ),
+      );
+      final service = BackendNiconicoService(
+        dio: Dio()..httpClientAdapter = adapter,
+      );
+
+      await expectLater(
+        () => service.waitForJob(
+          'job-88',
+          pollInterval: const Duration(milliseconds: 5),
+          isCanceled: () => true,
+        ),
+        throwsA(isA<BackendCanceledException>()),
+      );
     });
 
     test('isBackendResolved survives a json round trip', () {
