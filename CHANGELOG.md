@@ -4,6 +4,14 @@ All notable changes to NicoVid are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows the Flutter/Play Store convention (`versionName+versionCode`).
 
+## [1.2.5+17] — 2026-11-23
+
+### Changed
+- Finished files are now saved **directly into the phone's Download folder**
+  (no `NicoVid` subfolder), so they appear at the top level of the system
+  Files app's Downloads. The storage path shown in Settings now reads
+  "Internal Storage/Download".
+
 ## [1.2.4+16] — 2026-11-23
 
 ### Fixed

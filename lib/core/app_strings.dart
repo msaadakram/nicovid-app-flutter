@@ -258,7 +258,7 @@ class AppStrings {
   );
   static String get settingStorageFolder => _t('Storage Folder', '保存フォルダ');
   static String get settingsDefaultPath =>
-      _t('Internal Storage/Download/NicoVid', '内部ストレージ/Download/NicoVid');
+      _t('Internal Storage/Download', '内部ストレージ/Download');
   static String get settingClearCache =>
       _t('Clear Temporary Cache', '一時キャッシュを削除');
   static String get checkForUpdates => _t('Check for Updates', '更新を確認');
@@ -267,7 +267,7 @@ class AppStrings {
   static String get moreAppName => _t('More Apps', '他のアプリ');
   static String get privacyPolicy => _t('Privacy Policy', 'プライバシーポリシー');
   static String get termsOfService => _t('Terms of Service', '利用規約');
-  static String get appVersion => _t('Version 1.2.4', 'バージョン 1.2.4');
+  static String get appVersion => _t('Version 1.2.5', 'バージョン 1.2.5');
   static String get settingsDownloadDefaults =>
       _t('DOWNLOAD DEFAULTS', 'ダウンロードの既定値');
   static String get sectionLanguage => _t('LANGUAGE', '言語');
@@ -275,13 +275,12 @@ class AppStrings {
       _t('Best quality available', '利用可能な最高画質');
   static String get settingsTranscripts => _t('TRANSCRIPTS', '文字起こし');
   static String get settingsStorageDevice => _t('STORAGE & DEVICE', 'ストレージと端末');
-  static String get downloadsPathTitle =>
-      _t('Downloads / NicoVid', 'ダウンロード / NicoVid');
+  static String get downloadsPathTitle => _t('Downloads folder', 'ダウンロードフォルダ');
   static String get saveToDeviceTitle =>
       _t('Save to device Downloads', '端末のダウンロードに保存');
   static String get saveToDeviceDesc => _t(
-    'Also copy finished files to Download/NicoVid so they appear in your Files app',
-    '完了したファイルを Download/NicoVid にもコピーし、ファイルアプリに表示します',
+    'Copy finished files straight to your Download folder so they appear in your Files app',
+    '完了したファイルを端末の Download フォルダに直接コピーし、ファイルアプリに表示します',
   );
   static String get privacyTerms => _t('Privacy & terms', 'プライバシーと規約');
   static String get helpSupport => _t('Help & support', 'ヘルプとサポート');

@@ -18,10 +18,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
           calls.add(call);
-          return <String, dynamic>{
-            'success': true,
-            'path': 'Download/NicoVid/v.mp4',
-          };
+          return <String, dynamic>{'success': true, 'path': 'Download/v.mp4'};
         });
   });
 
@@ -58,7 +55,7 @@ void main() {
     expect(calls.single.method, 'saveToDownloads');
     final args = calls.single.arguments as Map;
     expect(args['path'], service.history.single.filePath);
-    expect(args['subDir'], 'NicoVid');
+    expect(args['subDir'], '');
     expect(args['mimeType'], 'video/mp4');
     expect(args['fileName'], endsWith('.mp4'));
   });

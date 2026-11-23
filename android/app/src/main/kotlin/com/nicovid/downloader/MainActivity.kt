@@ -42,15 +42,21 @@ class MainActivity : FlutterActivity() {
         val source = File(path)
         if (!source.exists()) throw IllegalStateException("source file missing")
 
+        // Save straight into the device's Download folder. An optional subDir
+        // is only used when explicitly requested; the app passes an empty one.
+        val trimmedSubDir = subDir.trim().trim('/')
+        val relativePath = if (trimmedSubDir.isEmpty()) {
+            Environment.DIRECTORY_DOWNLOADS
+        } else {
+            Environment.DIRECTORY_DOWNLOADS + "/" + trimmedSubDir
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = contentResolver
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, fileName)
                 put(MediaStore.Downloads.MIME_TYPE, mimeType)
-                put(
-                    MediaStore.Downloads.RELATIVE_PATH,
-                    Environment.DIRECTORY_DOWNLOADS + "/" + subDir
-                )
+                put(MediaStore.Downloads.RELATIVE_PATH, relativePath)
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
@@ -61,14 +67,13 @@ class MainActivity : FlutterActivity() {
             values.clear()
             values.put(MediaStore.Downloads.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
-            return Environment.DIRECTORY_DOWNLOADS + "/" + subDir + "/" + fileName
+            return relativePath + "/" + fileName
         }
 
         @Suppress("DEPRECATION")
-        val dir = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-            subDir
-        )
+        val downloadsDir =
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val dir = if (trimmedSubDir.isEmpty()) downloadsDir else File(downloadsDir, trimmedSubDir)
         if (!dir.exists()) dir.mkdirs()
         val target = File(dir, fileName)
         source.copyTo(target, overwrite = true)

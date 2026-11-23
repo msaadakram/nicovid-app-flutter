@@ -1097,7 +1097,8 @@ class DownloadService extends ChangeNotifier {
           'path': item.filePath,
           'fileName': _fileNameWithExtension(item.filePath),
           'mimeType': _mimeTypeFor(item.type),
-          'subDir': 'NicoVid',
+          // Empty subDir → the device's Download folder itself.
+          'subDir': '',
         },
       );
       if (result != null && result['success'] != true) {
