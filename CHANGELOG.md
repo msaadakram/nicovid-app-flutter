@@ -4,6 +4,34 @@ All notable changes to NicoVid are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows the Flutter/Play Store convention (`versionName+versionCode`).
 
+## [1.2.2+14] — 2026-11-23
+
+### Fixed
+- Completed video downloads are now recorded in the Downloads history and
+  appear in the list as soon as the transfer finishes (previously they could
+  vanish after reaching 100%).
+- Active downloads in the Downloads list now show their own independent live
+  progress; completed video/audio/thumbnail cards show a stable finished state.
+- Tapping a completed video, audio or thumbnail card now opens the file
+  directly in the default system player. The `⋯` menu still exposes the file
+  actions (copy path, rename, delete, extract audio, save to gallery, ringtone).
+- `DownloadService.renameFile` no longer deletes the file when the sanitized
+  new name matches the current one.
+- The file options sheet scrolls instead of overflowing on small screens.
+
+### Added
+- Copy button on the transcript reader (copies the full exported transcript).
+- Click-through widget coverage for home, downloads, transcripts, settings and
+  the video player; service/backend error-path tests. 136 tests total.
+
+### Changed
+- Splash no longer shows the developer/vendor line.
+
+## [1.2.1+13] — 2026-11-22
+
+### Fixed
+- Splash screen copy cleanup and transcript copy action.
+
 ## [1.1.0+4] — 2026-11-18
 
 ### Added (backend fallback)
