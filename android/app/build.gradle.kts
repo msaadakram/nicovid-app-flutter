@@ -31,7 +31,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.nicovid.downloader"
+        // Must match the Play Console listing's package name exactly.
+        applicationId = "com.Niconicodownloader"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
