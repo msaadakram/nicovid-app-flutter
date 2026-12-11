@@ -43,6 +43,13 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        ndk {
+            // yt-dlp/Python and FFmpeg ship per-ABI native libraries; match the
+            // ABIs Flutter builds for (skip 32-bit x86 to keep the APK smaller).
+            abiFilters.add("armeabi-v7a")
+            abiFilters.add("arm64-v8a")
+            abiFilters.add("x86_64")
+        }
     }
 
     signingConfigs {
@@ -66,10 +73,22 @@ android {
             }
         }
     }
+
+    packaging {
+        jniLibs {
+            // youtubedl-android loads its Python/FFmpeg payloads from
+            // .zip.so libraries, which requires legacy JNI packaging.
+            useLegacyPackaging = true
+        }
+    }
 }
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // On-device yt-dlp (Python) + FFmpeg: all extraction/downloading happens
+    // inside the app; the server is only used for Whisper transcripts.
+    implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
+    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
 }
 
 kotlin {

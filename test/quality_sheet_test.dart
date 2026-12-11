@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nicovid/core/app_strings.dart';
 import 'package:nicovid/models/nico_video.dart';
 import 'package:nicovid/services/download_service.dart';
 import 'package:nicovid/widgets/quality_sheet.dart';
@@ -10,7 +11,9 @@ void main() {
     NicoQuality(id: '720', label: 'HD 720p', height: 720),
   ];
 
-  testWidgets('quality sheet returns the selected video quality', (tester) async {
+  testWidgets('quality sheet returns the selected video quality', (
+    tester,
+  ) async {
     DownloadSelection? result;
 
     await tester.pumpWidget(
@@ -73,14 +76,31 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Download Audio (MP3)'), findsOneWidget);
+    expect(find.text(AppStrings.downloadAudioMp3), findsOneWidget);
 
-    await tester.tap(find.text('Download Audio (MP3)'));
+    await tester.tap(find.text(AppStrings.downloadAudioMp3));
     await tester.pumpAndSettle();
 
     expect(result, isNotNull);
     expect(result!.type, DownloadType.audio);
     expect(result!.isAudio, isTrue);
     expect(result!.quality.id, '720');
+  });
+
+  test('audio-only size estimate uses the selected bitrate', () {
+    expect(
+      estimateQualitySize(
+        const NicoQuality(id: 'audio', label: 'Audio', audioBitrate: 128000),
+        120,
+      ),
+      '~2 MB',
+    );
+    expect(
+      estimateQualitySize(
+        const NicoQuality(id: 'audio', label: 'Audio', audioBitrate: 320000),
+        120,
+      ),
+      '~5 MB',
+    );
   });
 }

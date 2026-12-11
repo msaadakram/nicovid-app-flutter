@@ -94,7 +94,7 @@ class _QualitySheetState extends State<_QualitySheet> {
               ),
             ),
             const SizedBox(height: 14),
-             Text(
+            Text(
               AppStrings.downloadOptions,
               style: TextStyle(
                 fontSize: 18,
@@ -192,12 +192,10 @@ class _QualitySheetState extends State<_QualitySheet> {
                     ),
                   ),
                   Checkbox(
-                    value: widget
-                        .preferences!.defaultQualityId == _selectedId,
+                    value: widget.preferences!.defaultQualityId == _selectedId,
                     activeColor: AppColors.colorPrimary,
                     onChanged: (_) async {
-                      await widget.preferences!
-                          .setDefaultQuality(_selectedId);
+                      await widget.preferences!.setDefaultQuality(_selectedId);
                       setState(() {});
                     },
                   ),
@@ -334,7 +332,6 @@ class _TypeOption extends StatelessWidget {
   }
 }
 
-
 /// Public helper — estimated payload size for a quality at a given duration.
 String estimateQualitySize(NicoQuality quality, int? durationSeconds) =>
     _QualityCard.estimateSize(quality, durationSeconds);
@@ -363,9 +360,16 @@ class _QualityCard extends StatelessWidget {
       if (durationSeconds == null || durationSeconds <= 0) {
         return '—';
       }
-      // Use bitrate when present; otherwise estimate from resolution.
+      // Use bitrate when present; otherwise estimate from resolution. An
+      // audio-only selection has no video dimensions, so it must not inherit
+      // the unknown-video fallback (35 Mbps) and inflate the estimate.
       var totalBps = (quality.videoBitrate ?? 0).toDouble();
-      if (totalBps <= 0) {
+      final audioOnly =
+          quality.id == 'audio' ||
+          (quality.height == null &&
+              quality.width == null &&
+              quality.videoBitrate == null);
+      if (totalBps <= 0 && !audioOnly) {
         final h = quality.height ?? 0;
         totalBps = switch (h) {
           144 => 0.3 * 1000 * 1000,
@@ -435,10 +439,7 @@ class _QualityCard extends StatelessWidget {
                             Color(0xFF9333EA),
                             Color(0xFFC026D3),
                           ]
-                        : const [
-                            Color(0xFFCBD5E1),
-                            Color(0xFFE2E8F0),
-                          ],
+                        : const [Color(0xFFCBD5E1), Color(0xFFE2E8F0)],
                   ),
                 ),
                 child: Center(
@@ -484,9 +485,7 @@ class _QualityCard extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: _usable
-                    ? AppColors.textColor
-                    : AppColors.textMuted,
+                color: _usable ? AppColors.textColor : AppColors.textMuted,
               ),
             ),
             const SizedBox(height: 2),

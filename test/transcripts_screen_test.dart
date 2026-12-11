@@ -244,5 +244,5 @@ void main() {
 Finder _linkField() => find.byWidgetPredicate(
   (widget) =>
       widget is TextField &&
-      widget.decoration?.hintText?.contains('nicovideo') == true,
+      widget.decoration?.hintText == AppStrings.pasteLink,
 );

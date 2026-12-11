@@ -42,8 +42,10 @@ void main() {
   Future<void> pumpOptions(
     WidgetTester tester, {
     VoidCallback? onTranscript,
+    NicoVideoInfo? source,
   }) async {
     final preferences = await PreferencesService.load();
+    final resolvedVideo = source ?? video;
     // Dispose any previous Navigator first: a popped root route leaves its
     // history empty and reusing that state trips a framework assertion.
     await tester.pumpWidget(const SizedBox.shrink());
@@ -52,8 +54,8 @@ void main() {
       MaterialApp(
         theme: AppTheme.light(),
         home: DownloadOptionsScreen(
-          video: video,
-          qualities: video.qualities,
+          video: resolvedVideo,
+          qualities: resolvedVideo.qualities,
           defaultQualityId: '720',
           preferences: preferences,
           initialType: DownloadType.video,
@@ -107,5 +109,23 @@ void main() {
     expect(find.text(AppStrings.generateTranscript), findsWidgets);
     await tapCta(tester, AppStrings.generateTranscript);
     expect(transcriptTapped, isTrue);
+  });
+
+  testWidgets('audio-only platforms default to audio and hide video mode', (
+    tester,
+  ) async {
+    final audioVideo = NicoVideoInfo.fromJson(<String, dynamic>{
+      ...video.toJson(),
+      'platform': 'soundcloud',
+      'qualities': <dynamic>[],
+    });
+    await pumpOptions(tester, source: audioVideo);
+
+    expect(find.text(AppStrings.ctrlVideo), findsNothing);
+    expect(find.text(AppStrings.videoQuality), findsNothing);
+    expect(find.text(AppStrings.audioQuality), findsOneWidget);
+    expect(find.textContaining('Download audio ·'), findsOneWidget);
+    expect(find.text('FLAC'), findsOneWidget);
+    expect(find.text('OPUS'), findsOneWidget);
   });
 }

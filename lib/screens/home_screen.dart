@@ -6,12 +6,16 @@ import '../core/app_strings.dart';
 import '../core/app_theme.dart';
 import '../models/nico_video.dart';
 import '../models/download_item.dart';
+import '../models/media_platform.dart';
 import '../services/download_service.dart';
 import '../services/niconico_service.dart';
 import '../services/preferences_service.dart';
-import '../services/backend_niconico_service.dart';
+import '../services/backend_niconico_service.dart' show BackendException;
+import '../services/ytdlp_service.dart';
 import '../widgets/media_preview_card.dart';
+import '../widgets/supported_platforms_grid.dart';
 import 'download_progress_screen.dart';
+import 'platform_help_screen.dart';
 import 'video_player_screen.dart';
 import 'video_unavailable_screen.dart';
 import 'download_options_screen.dart';
@@ -24,11 +28,13 @@ class HomeScreen extends StatefulWidget {
     required this.downloadService,
     required this.onOpenTab,
     this.initialUrl,
+    this.ytdlpService,
   });
 
   final PreferencesService preferences;
   final NiconicoService niconicoService;
   final DownloadService downloadService;
+  final YtdlpService? ytdlpService;
   final ValueChanged<int> onOpenTab;
   final String? initialUrl;
 
@@ -59,8 +65,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final initialUrl = widget.initialUrl;
     if (initialUrl != null && initialUrl.isNotEmpty) {
       _urlController.text = initialUrl;
-      _urlController.selection =
-          TextSelection.collapsed(offset: initialUrl.length);
+      _urlController.selection = TextSelection.collapsed(
+        offset: initialUrl.length,
+      );
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _parseAndPreview();
       });
@@ -82,8 +89,9 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     _urlController.text = text;
-    _urlController.selection =
-        TextSelection.collapsed(offset: _urlController.text.length);
+    _urlController.selection = TextSelection.collapsed(
+      offset: _urlController.text.length,
+    );
   }
 
   void _toast(String message) {
@@ -99,6 +107,11 @@ class _HomeScreenState extends State<HomeScreen> {
       _toast(AppStrings.pasteLinkFirst);
       return;
     }
+    final normalizedUrl = MediaPlatforms.normalizeUrl(input);
+    if (normalizedUrl == null) {
+      _toast(AppStrings.unsupportedMediaLink);
+      return;
+    }
 
     setState(() {
       _parsing = true;
@@ -109,7 +122,7 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     try {
-      final resolved = await _resolveVideo(input);
+      final resolved = await _resolveVideo(normalizedUrl);
       if (!mounted) return;
       final hasStream = resolved.qualities.any(
         (q) =>
@@ -125,7 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _backendBacked = resolved.backendBacked;
         _error = (!hasStream && hint != null && hint.isNotEmpty) ? hint : null;
       });
-      widget.preferences.addParseHistory(input);
+      widget.preferences.addParseHistory(normalizedUrl);
       if (widget.preferences.autoDownload) {
         await _startDownload(resolved.video, resolved.qualities);
       }
@@ -162,41 +175,54 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// Direct Niconico resolution first; falls back to the backend job queue
-  /// (api.downforge.me) when streams can't be resolved from the device.
+  /// Fully on-device resolution: NicoNico keeps its fast native path, and
+  /// everything else (including NicoNico fallback) is extracted by the
+  /// bundled yt-dlp runtime. No extraction server is contacted; the backend
+  /// is now used only for Whisper transcripts when no captions exist.
   Future<_ResolvedVideo> _resolveVideo(String input) async {
-    try {
-      final video = await widget.niconicoService.fetchVideo(input);
-      var qualities = video.qualities;
+    final platform = MediaPlatforms.detect(input);
+    if (platform.id == MediaPlatforms.niconicoId) {
       try {
-        qualities = await widget.niconicoService.resolveStreams(
-          video.id,
-          qualities: qualities,
+        final video = await widget.niconicoService.fetchVideo(input);
+        var qualities = video.qualities;
+        try {
+          qualities = await widget.niconicoService.resolveStreams(
+            video.id,
+            qualities: qualities,
+          );
+        } catch (_) {
+          qualities = video.qualities;
+        }
+        final hasStream = qualities.any(
+          (q) =>
+              (q.videoUrl?.isNotEmpty ?? false) ||
+              (q.audioUrl?.isNotEmpty ?? false),
         );
+        if (hasStream) {
+          return _ResolvedVideo(video, qualities, backendBacked: false);
+        }
       } catch (_) {
-        qualities = video.qualities;
+        // Native NicoNico resolution failed; fall through to on-device yt-dlp.
       }
-      final hasStream = qualities.any(
-        (q) =>
-            (q.videoUrl?.isNotEmpty ?? false) ||
-            (q.audioUrl?.isNotEmpty ?? false),
-      );
-      if (hasStream) {
-        return _ResolvedVideo(video, qualities, backendBacked: false);
-      }
-    } catch (_) {
-      // direct path failed entirely — try the backend next
     }
 
-    final service = BackendNiconicoService();
-    final info = await service.fetchInfo(input);
-    final video = info.toNicoVideoInfo();
-    return _ResolvedVideo(video, video.qualities, backendBacked: true);
+    final ytdlp = widget.ytdlpService ?? YtdlpService();
+    final video = await ytdlp.fetchVideo(input);
+    return _ResolvedVideo(video, video.qualities, backendBacked: false);
   }
 
-  Future<void> _openDownloadOptions() async {
+  Future<void> _openDownloadOptions({
+    DownloadType initialType = DownloadType.video,
+  }) async {
     final video = _video;
     if (video == null) return;
+    final hasNoVideoStream = !_qualities.any(
+      (q) => q.videoUrl?.isNotEmpty ?? false,
+    );
+    final effectiveType =
+        MediaPlatforms.isAudioOnly(video.platform) || hasNoVideoStream
+        ? DownloadType.audio
+        : initialType;
     final selection = await Navigator.push<DownloadSelection>(
       context,
       MaterialPageRoute<DownloadSelection>(
@@ -204,7 +230,7 @@ class _HomeScreenState extends State<HomeScreen> {
           video: video,
           qualities: _qualities,
           defaultQualityId: widget.preferences.defaultQualityId,
-          initialType: DownloadType.video,
+          initialType: effectiveType,
           preferences: widget.preferences,
           onTranscript: _downloadTranscript,
         ),
@@ -214,17 +240,34 @@ class _HomeScreenState extends State<HomeScreen> {
     await _startSelection(video, selection);
   }
 
+  Future<void> _openAudioOptions() =>
+      _openDownloadOptions(initialType: DownloadType.audio);
+
+  /// Opens the per-platform help page. Returning focuses the URL field so the
+  /// user can immediately paste a link from the chosen service.
+  Future<void> _openPlatformHelp(MediaPlatform platform) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => PlatformHelpScreen(platform: platform),
+      ),
+    );
+    if (mounted) _urlFocus.requestFocus();
+  }
+
   Future<void> _startSelection(
     NicoVideoInfo video,
     DownloadSelection selection,
   ) async {
     final quality = selection.quality;
-    final hasStream = (quality.videoUrl?.isNotEmpty ?? false) ||
+    final hasStream =
+        (quality.videoUrl?.isNotEmpty ?? false) ||
         (quality.audioUrl?.isNotEmpty ?? false) ||
         quality.isBackendResolved;
     if (!hasStream) {
-      _toast(widget.niconicoService.lastResolveError ??
-          AppStrings.noStreamReturned);
+      _toast(
+        widget.niconicoService.lastResolveError ?? AppStrings.noStreamReturned,
+      );
       return;
     }
     final request = DownloadRequest(
@@ -248,7 +291,10 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _startDownload(NicoVideoInfo video, List<NicoQuality> qualities) async {
+  Future<void> _startDownload(
+    NicoVideoInfo video,
+    List<NicoQuality> qualities,
+  ) async {
     final quality = _pickQuality(qualities);
     if (quality == null) {
       _toast(AppStrings.noDownloadableStream);
@@ -256,7 +302,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     await _startSelection(
       video,
-      DownloadSelection(quality: quality, type: DownloadType.video),
+      DownloadSelection(
+        quality: quality,
+        type:
+            MediaPlatforms.isAudioOnly(video.platform) ||
+                (quality.videoUrl?.isEmpty ?? true)
+            ? DownloadType.audio
+            : DownloadType.video,
+      ),
     );
   }
 
@@ -365,9 +418,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  List<DownloadItem> get _recentDownloads => widget.downloadService.history
-      .take(3)
-      .toList(growable: false);
+  List<DownloadItem> get _recentDownloads =>
+      widget.downloadService.history.take(3).toList(growable: false);
 
   @override
   Widget build(BuildContext context) {
@@ -402,11 +454,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       onDownload: _openDownloadOptions,
-                      onAudio: _openDownloadOptions,
+                      onAudio: _openAudioOptions,
                       onThumbnail: _downloadThumbnail,
                       onTranscript: _downloadTranscript,
                     ),
                   if (_error != null) _buildErrorCard(),
+                  SupportedPlatformsGrid(onPlatformTap: _openPlatformHelp),
                   _buildRecentHeader(),
                   for (final item in recent) _buildRecentRow(item),
                   if (recent.isEmpty)
@@ -442,7 +495,7 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.fromLTRB(20, 16, 12, 0),
       child: Row(
         children: [
-           Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -493,7 +546,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildHeadline() {
-    return  Padding(
+    return Padding(
       padding: EdgeInsets.fromLTRB(20, 24, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -538,7 +591,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-             Text(
+            Text(
               AppStrings.startWithLink,
               style: TextStyle(
                 fontSize: 10.5,
@@ -548,7 +601,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 6),
-             Text(
+            Text(
               AppStrings.nextOfflineFavorite,
               style: TextStyle(
                 fontFamily: AppTheme.displayFontFamily,
@@ -570,7 +623,11 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Row(
                 children: [
                   const SizedBox(width: 14),
-                  const Icon(Icons.link_rounded, size: 20, color: Color(0xFFCFD8CE)),
+                  const Icon(
+                    Icons.link_rounded,
+                    size: 20,
+                    color: Color(0xFFCFD8CE),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: TextField(
@@ -585,7 +642,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _parseAndPreview(),
                       cursorColor: AppColors.lime,
-                      decoration:  InputDecoration(
+                      decoration: InputDecoration(
                         hintText: AppStrings.pasteLink,
                         hintStyle: TextStyle(
                           color: Color(0xFF8FA79A),
@@ -605,7 +662,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+                      constraints: const BoxConstraints.tightFor(
+                        width: 30,
+                        height: 30,
+                      ),
                       onPressed: _urlController.clear,
                       icon: const Icon(
                         Icons.close_rounded,
@@ -617,7 +677,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   InkWell(
                     onTap: _pasteFromClipboard,
                     borderRadius: BorderRadius.circular(999),
-                    child:  Padding(
+                    child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                       child: Text(
                         AppStrings.paste,
@@ -645,7 +705,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: AppColors.lime,
                   borderRadius: BorderRadius.all(Radius.circular(999)),
                 ),
-                child:  Row(
+                child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
@@ -658,7 +718,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     SizedBox(width: 10),
-                    Icon(Icons.arrow_forward_rounded, size: 19, color: AppColors.forestDeep),
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 19,
+                      color: AppColors.forestDeep,
+                    ),
                   ],
                 ),
               ),
@@ -695,7 +759,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           TextButton(
             onPressed: _parseAndPreview,
-            child:  Text(
+            child: Text(
               AppStrings.retry,
               style: TextStyle(
                 color: AppColors.redDanger,
@@ -713,7 +777,7 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
       child: Row(
         children: [
-           Text(
+          Text(
             AppStrings.recentDownloadsLabel,
             style: TextStyle(
               fontSize: 10.5,
@@ -726,7 +790,7 @@ class _HomeScreenState extends State<HomeScreen> {
           InkWell(
             onTap: () => widget.onOpenTab(1),
             borderRadius: BorderRadius.circular(8),
-            child:  Padding(
+            child: Padding(
               padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               child: Text(
                 AppStrings.viewAll,
@@ -772,7 +836,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     borderRadius: BorderRadius.circular(13),
                   ),
                   child: Icon(
-                    isAudio ? Icons.music_note_rounded : Icons.play_arrow_rounded,
+                    isAudio
+                        ? Icons.music_note_rounded
+                        : Icons.play_arrow_rounded,
                     size: 22,
                     color: AppColors.forest,
                   ),
@@ -806,7 +872,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                 ),
-                const Icon(Icons.check_circle_rounded, size: 20, color: AppColors.forest),
+                const Icon(
+                  Icons.check_circle_rounded,
+                  size: 20,
+                  color: AppColors.forest,
+                ),
               ],
             ),
           ),
@@ -842,7 +912,7 @@ class _HomeScreenState extends State<HomeScreen> {
           color: AppColors.sage,
           borderRadius: BorderRadius.circular(18),
         ),
-        child:  Row(
+        child: Row(
           children: [
             Icon(Icons.download_rounded, size: 20, color: AppColors.forest),
             SizedBox(width: 12),
@@ -857,7 +927,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-            Icon(Icons.arrow_forward_rounded, size: 18, color: AppColors.forest),
+            Icon(
+              Icons.arrow_forward_rounded,
+              size: 18,
+              color: AppColors.forest,
+            ),
           ],
         ),
       ),
@@ -899,8 +973,11 @@ class _MenuTile extends StatelessWidget {
             color: AppColors.ink,
           ),
         ),
-        trailing: const Icon(Icons.chevron_right_rounded,
-            size: 20, color: AppColors.grey),
+        trailing: const Icon(
+          Icons.chevron_right_rounded,
+          size: 20,
+          color: AppColors.grey,
+        ),
         onTap: onTap,
       ),
     );
@@ -936,7 +1013,7 @@ class _LoadingOverlay extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                 Text(
+                Text(
                   AppStrings.preparing,
                   style: TextStyle(
                     fontSize: 14,
@@ -952,6 +1029,7 @@ class _LoadingOverlay extends StatelessWidget {
     );
   }
 }
+
 /// Result of the direct→backend fallback resolution.
 class _ResolvedVideo {
   const _ResolvedVideo(

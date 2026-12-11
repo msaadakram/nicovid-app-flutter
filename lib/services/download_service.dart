@@ -13,13 +13,16 @@ import 'package:gal/gal.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../models/download_item.dart';
+import '../models/media_platform.dart';
 import '../models/nico_video.dart';
 import 'backend_niconico_service.dart';
+import 'ffmpeg_command.dart';
 import 'notification_service.dart';
 import 'preferences_service.dart';
 import '../models/transcript.dart';
 import '../core/app_strings.dart';
 import 'transcript_service.dart';
+import 'ytdlp_service.dart';
 
 typedef DownloadProgressCallback = void Function(DownloadProgress progress);
 
@@ -54,30 +57,41 @@ class DownloadRequest {
   final bool viaBackend;
 }
 
-/// Downloads niconico streams to the device and keeps a persisted history.
+/// On-device download engine: HTTP/FFmpeg transfers, on-device yt-dlp
+/// metadata, and the backend only for Whisper transcripts when no caption
+/// track exists locally.
 class DownloadService extends ChangeNotifier {
   DownloadService({
     Dio? dio,
     String? baseDirectory,
     this.preferences,
     BackendNiconicoService? backendService,
+    YtdlpService? ytdlpService,
     this.notifications,
   }) : _dio = dio ?? Dio(),
        _baseDirectoryOverride = baseDirectory,
-       _backend = backendService ?? BackendNiconicoService();
+       _backend = backendService ?? BackendNiconicoService(),
+       _ytdlp = ytdlpService ?? YtdlpService();
 
   final Dio _dio;
   final String? _baseDirectoryOverride;
   final PreferencesService? preferences;
   final BackendNiconicoService _backend;
+  final YtdlpService _ytdlp;
 
   /// Optional device notification hook (live progress + completion). Null in
   /// tests and on platforms without notifications.
   final NotificationService? notifications;
 
+  String get _audioFormat =>
+      (preferences?.audioFormat ?? 'mp3').trim().toLowerCase();
+
+  int get _audioKbps => int.tryParse(preferences?.audioQuality ?? '192') ?? 192;
+
   final Map<String, _DownloadJob> _jobs = {};
   final List<DownloadItem> _history = [];
   bool _historyLoaded = false;
+  Future<void>? _historyLoading;
 
   /// Serializes writes to history.json. Two downloads finishing at the same
   /// time used to write the file concurrently, which could leave a truncated
@@ -252,6 +266,7 @@ class DownloadService extends ChangeNotifier {
     job.cancelRequested = true;
     job.cancelToken?.cancel('canceled by user');
     await job.ffmpegSession?.cancel();
+    await _discardFfmpegPart(job);
     _update(
       job,
       job.progress.copyWith(
@@ -268,6 +283,7 @@ class DownloadService extends ChangeNotifier {
     job.pauseRequested = true;
     job.cancelToken?.cancel('paused by user');
     await job.ffmpegSession?.cancel();
+    await _discardFfmpegPart(job);
     _update(job, job.progress.copyWith(status: DownloadStatus.paused));
   }
 
@@ -279,6 +295,19 @@ class DownloadService extends ChangeNotifier {
     job.cancelRequested = false;
     _update(job, job.progress.copyWith(status: DownloadStatus.downloading));
     unawaited(_run(job));
+  }
+
+  /// FFmpeg cannot resume a partial mux/encode, unlike HTTP downloads. Remove
+  /// its `.part` on cancel/pause so a later retry never renames broken data.
+  Future<void> _discardFfmpegPart(_DownloadJob job) async {
+    if (!job.ffmpegOutput) return;
+    final part = job.partFile;
+    if (part != null && await part.exists()) {
+      try {
+        await part.delete();
+      } catch (_) {}
+    }
+    job.partFile = null;
   }
 
   Future<void> deleteDownload(String jobId) async {
@@ -303,9 +332,13 @@ class DownloadService extends ChangeNotifier {
     if (await file.exists()) {
       await file.delete();
     }
-    final mp3 = File(_swapExtension(item.filePath, '.mp3'));
-    if (await mp3.exists()) {
-      await mp3.delete();
+    final derivedBase =
+        '${_directoryOf(item.filePath)}/${_baseNameOf(item.filePath)}_audio';
+    for (final format in AudioOutputFormat.supported) {
+      final derived = File('$derivedBase${format.extension}');
+      if (await derived.exists()) {
+        await derived.delete();
+      }
     }
     _history.removeWhere((entry) => entry.id == item.id);
     await _persistHistory();
@@ -352,24 +385,22 @@ class DownloadService extends ChangeNotifier {
     if (!await source.exists()) {
       throw Exception(AppStrings.videoFileMissing);
     }
+    final format = AudioOutputFormat.byId(_audioFormat);
     final outputPath =
-        '${_directoryOf(videoItem.filePath)}/${_baseNameOf(videoItem.filePath)}_audio.mp3';
+        '${_directoryOf(videoItem.filePath)}/${_baseNameOf(videoItem.filePath)}_audio${format.extension}';
     final output = File(outputPath);
     if (await output.exists()) {
       await output.delete();
     }
 
-    final session = await FFmpegKit.executeWithArguments(<String>[
-      '-i',
-      source.path,
-      '-vn',
-      '-acodec',
-      'libmp3lame',
-      '-q:a',
-      '2',
-      '-y',
-      output.path,
-    ]);
+    final session = await FFmpegKit.executeWithArguments(
+      FfmpegCommand.extractAudio(
+        inputPath: source.path,
+        outputPath: output.path,
+        format: format.id,
+        kbps: _audioKbps,
+      ),
+    );
     final returnCode = await session.getReturnCode();
     if (!ReturnCode.isSuccess(returnCode)) {
       final logs = await session.getAllLogsAsString();
@@ -378,7 +409,7 @@ class DownloadService extends ChangeNotifier {
 
     final item = DownloadItem(
       id: 'audio_${DateTime.now().microsecondsSinceEpoch}',
-      title: '${_baseNameOf(videoItem.filePath)} (MP3)',
+      title: '${_baseNameOf(videoItem.filePath)} (${format.id.toUpperCase()})',
       filePath: outputPath,
       type: MediaType.audio,
       sizeBytes: await output.length(),
@@ -386,7 +417,7 @@ class DownloadService extends ChangeNotifier {
       durationSeconds: videoItem.durationSeconds,
       sourceUrl: videoItem.sourceUrl,
       videoId: videoItem.videoId,
-      qualityLabel: 'MP3',
+      qualityLabel: format.id.toUpperCase(),
     );
     _history.insert(0, item);
     await _persistHistory();
@@ -417,9 +448,27 @@ class DownloadService extends ChangeNotifier {
     return item.filePath;
   }
 
-  Future<void> loadHistory() async {
-    if (_historyLoaded) return;
+  /// Concurrent callers share the same in-flight read. A completion that
+  /// starts during startup must not race a second history load.
+  Future<void> loadHistory() {
+    final pending = _historyLoading;
+    if (pending != null) return pending;
+    if (_historyLoaded) return Future<void>.value();
+    final loading = _readHistory();
+    _historyLoading = loading;
+    return loading;
+  }
+
+  Future<void> _readHistory() async {
     _historyLoaded = true;
+    try {
+      await _loadHistoryFromDisk();
+    } finally {
+      _historyLoading = null;
+    }
+  }
+
+  Future<void> _loadHistoryFromDisk() async {
     final directory = await _baseDirectory();
     // Prefer the main file, but fall back to the last good backup when a write
     // was interrupted (app killed mid-write, storage full, etc.).
@@ -483,7 +532,7 @@ class DownloadService extends ChangeNotifier {
       if (request.type == DownloadType.audio &&
           audioUrl != null &&
           audioUrl.isNotEmpty) {
-        final audioPath = _swapExtension(outputPath, '.mp3');
+        final audioPath = FfmpegCommand.audioPathFor(outputPath, _audioFormat);
         await _runAudioOnly(job, audioUrl, audioPath);
         final audioFile = File(audioPath);
         if (!await audioFile.exists() || await audioFile.length() == 0) {
@@ -495,8 +544,8 @@ class DownloadService extends ChangeNotifier {
           job,
           filePath: audioPath,
           type: MediaType.audio,
-          title: '${_baseNameOf(audioPath)} (MP3)',
-          qualityLabel: 'MP3',
+          title: '${_baseNameOf(audioPath)} (${_audioFormat.toUpperCase()})',
+          qualityLabel: _audioFormat.toUpperCase(),
         );
         _update(
           job,
@@ -513,7 +562,12 @@ class DownloadService extends ChangeNotifier {
         throw Exception(AppStrings.noStreamForQuality);
       }
 
-      if (_isPlaylist(url)) {
+      final hasSeparateAudio =
+          audioUrl != null && audioUrl.isNotEmpty && audioUrl != url;
+      if (_isPlaylist(url) || hasSeparateAudio) {
+        // HLS renditions and split DASH streams (yt-dlp video-only + audio
+        // formats) are muxed on-device by FFmpeg instead of a plain HTTP
+        // download, which would otherwise produce a silent/incomplete file.
         await _runWithFfmpeg(job, url, outputPath);
       } else {
         await _runWithHttp(job, url, outputPath);
@@ -526,8 +580,8 @@ class DownloadService extends ChangeNotifier {
       final size = await output.length();
 
       if (request.type == DownloadType.audio) {
-        final audioPath = _swapExtension(outputPath, '.mp3');
-        await _extractAudioFile(outputPath, audioPath);
+        final audioPath = FfmpegCommand.audioPathFor(outputPath, _audioFormat);
+        await _extractAudioFile(outputPath, audioPath, job);
         final audioFile = File(audioPath);
         if (await audioFile.exists()) {
           await output.delete();
@@ -537,8 +591,8 @@ class DownloadService extends ChangeNotifier {
             job,
             filePath: audioPath,
             type: MediaType.audio,
-            title: '${_baseNameOf(outputPath)} (MP3)',
-            qualityLabel: 'MP3',
+            title: '${_baseNameOf(outputPath)} (${_audioFormat.toUpperCase()})',
+            qualityLabel: _audioFormat.toUpperCase(),
           );
           _update(
             job,
@@ -718,6 +772,7 @@ class DownloadService extends ChangeNotifier {
       throw Exception(AppStrings.downloadedFileEmpty);
     }
     final size = await output.length();
+    final audioLabel = (preferences?.audioFormat ?? 'mp3').toUpperCase();
 
     await _registerCompletedFile(
       job,
@@ -726,10 +781,10 @@ class DownloadService extends ChangeNotifier {
           ? MediaType.audio
           : MediaType.video,
       title: request.type == DownloadType.audio
-          ? '${_baseNameOf(outputPath)} (MP3)'
+          ? '${_baseNameOf(outputPath)} ($audioLabel)'
           : _baseNameOf(outputPath),
       qualityLabel: request.type == DownloadType.audio
-          ? 'MP3'
+          ? audioLabel
           : request.quality.label,
     );
     _update(
@@ -807,68 +862,32 @@ class DownloadService extends ChangeNotifier {
     String audioUrl,
     String outputPath,
   ) async {
-    _update(
-      job,
-      job.progress.copyWith(
-        status: DownloadStatus.processing,
-        serverProcessing: false,
-        serverReceivedBytes: 0,
-        serverTotalBytes: 0,
-      ),
-    );
-
-    final header =
-        'Referer: https://www.nicovideo.jp/\r\n'
-        'User-Agent: Mozilla/5.0\r\n';
-
     if (_isPlaylist(audioUrl)) {
-      final session = await FFmpegKit.executeWithArgumentsAsync(
-        <String>[
-          '-headers',
-          header,
-          '-i',
-          audioUrl,
-          '-vn',
-          '-acodec',
-          'libmp3lame',
-          '-q:a',
-          '2',
-          '-y',
-          outputPath,
-        ],
-        (FFmpegSession completed) async {},
-        (log) {},
-        (Statistics statistics) {
-          final size = statistics.getSize();
-          _update(
-            job,
-            job.progress.copyWith(
-              status: DownloadStatus.processing,
-              receivedBytes: 0,
-              totalBytes: 0,
-              serverProcessing: false,
-              serverReceivedBytes: size,
-              serverTotalBytes: 0,
-              speedBytesPerSecond: statistics.getSpeed() * 1000,
-            ),
-          );
-        },
+      await _runFfmpegCommand(
+        job,
+        FfmpegCommand.encodeAudioStream(
+          url: audioUrl,
+          outputPath: outputPath,
+          format: _audioFormat,
+          kbps: _audioKbps,
+        ),
+        outputPath,
       );
-      job.ffmpegSession = session;
-      final returnCode = await session.getReturnCode();
-      if (!ReturnCode.isSuccess(returnCode)) {
-        final logs = await session.getAllLogsAsString();
-        throw Exception(_lastLogLine(logs));
-      }
       return;
     }
 
     final tempPath = '$outputPath.source';
-    await _runWithHttp(job, audioUrl, tempPath);
-    await _extractAudioFile(tempPath, outputPath);
-    final temp = File(tempPath);
-    if (await temp.exists()) {
-      await temp.delete();
+    try {
+      await _runWithHttp(job, audioUrl, tempPath);
+      if (job.cancelRequested || job.pauseRequested) return;
+      await _extractAudioFile(tempPath, outputPath, job);
+    } finally {
+      final temp = File(tempPath);
+      if (await temp.exists()) {
+        try {
+          await temp.delete();
+        } catch (_) {}
+      }
     }
   }
 
@@ -962,6 +981,72 @@ class DownloadService extends ChangeNotifier {
     String url,
     String outputPath,
   ) async {
+    final audioUrl = job.request.quality.audioUrl;
+    try {
+      await _runFfmpegCommand(
+        job,
+        FfmpegCommand.muxVideo(
+          videoUrl: url,
+          outputPath: outputPath,
+          audioUrl: audioUrl,
+        ),
+        outputPath,
+      );
+    } catch (error) {
+      if (job.cancelRequested || job.pauseRequested) rethrow;
+      final hasSeparateAudio =
+          audioUrl != null && audioUrl.isNotEmpty && audioUrl != url;
+      // Stream-copy cannot mux some split pairs into MP4 (e.g. WebM+Opus).
+      // Retry those once with an on-device transcode instead of failing.
+      if (!hasSeparateAudio || _isPlaylist(url)) rethrow;
+      await _runFfmpegCommand(
+        job,
+        FfmpegCommand.muxVideo(
+          videoUrl: url,
+          outputPath: outputPath,
+          audioUrl: audioUrl,
+          transcode: true,
+        ),
+        outputPath,
+      );
+    }
+  }
+
+  Future<void> _extractAudioFile(
+    String inputPath,
+    String outputPath,
+    _DownloadJob job,
+  ) async {
+    await _runFfmpegCommand(
+      job,
+      FfmpegCommand.extractAudio(
+        inputPath: inputPath,
+        outputPath: outputPath,
+        format: _audioFormat,
+        kbps: _audioKbps,
+      ),
+      outputPath,
+    );
+  }
+
+  /// Runs one FFmpeg task against a `.part` file and promotes it only after a
+  /// successful return code. A canceled or failed job never leaves a corrupt
+  /// file at the final path.
+  Future<void> _runFfmpegCommand(
+    _DownloadJob job,
+    List<String> arguments,
+    String outputPath,
+  ) async {
+    await _ensureDirectory(_directoryOf(outputPath));
+    final part = File('$outputPath.part');
+    if (await part.exists()) {
+      try {
+        await part.delete();
+      } catch (_) {}
+    }
+    job.partFile = part;
+    job.outputPath = outputPath;
+    job.ffmpegOutput = true;
     _update(
       job,
       job.progress.copyWith(
@@ -969,42 +1054,27 @@ class DownloadService extends ChangeNotifier {
         serverProcessing: false,
         serverReceivedBytes: 0,
         serverTotalBytes: 0,
+        speedBytesPerSecond: 0,
       ),
     );
-    final audioUrl = job.request.quality.audioUrl;
-    final header =
-        'Referer: https://www.nicovideo.jp/\r\n'
-        'User-Agent: Mozilla/5.0\r\n';
-
-    final arguments = <String>[];
-    arguments.addAll(['-headers', header]);
-    arguments.addAll(['-i', url]);
-    if (audioUrl != null && audioUrl.isNotEmpty && audioUrl != url) {
-      arguments.addAll(['-headers', header]);
-      arguments.addAll(['-i', audioUrl]);
-      arguments.addAll(['-map', '0:v:0', '-map', '1:a:0']);
-    }
-    arguments.addAll(['-c', 'copy', '-y', outputPath]);
 
     final completer = Completer<void>();
     final session = await FFmpegKit.executeWithArgumentsAsync(
       arguments,
       (FFmpegSession completedSession) async {
         final returnCode = await completedSession.getReturnCode();
-        if (!completer.isCompleted) {
-          if (ReturnCode.isSuccess(returnCode)) {
-            completer.complete();
-          } else if (ReturnCode.isCancel(returnCode)) {
-            completer.completeError(Exception('canceled'));
-          } else {
-            final logs = await completedSession.getAllLogsAsString();
-            completer.completeError(Exception(_lastLogLine(logs)));
-          }
+        if (completer.isCompleted) return;
+        if (ReturnCode.isSuccess(returnCode)) {
+          completer.complete();
+        } else if (ReturnCode.isCancel(returnCode)) {
+          completer.completeError(Exception(AppStrings.downloadCanceled));
+        } else {
+          final logs = await completedSession.getAllLogsAsString();
+          completer.completeError(Exception(_lastLogLine(logs)));
         }
       },
       (log) {},
       (Statistics statistics) {
-        final size = statistics.getSize();
         _update(
           job,
           job.progress.copyWith(
@@ -1012,7 +1082,7 @@ class DownloadService extends ChangeNotifier {
             receivedBytes: 0,
             totalBytes: 0,
             serverProcessing: false,
-            serverReceivedBytes: size,
+            serverReceivedBytes: statistics.getSize(),
             serverTotalBytes: 0,
             speedBytesPerSecond: statistics.getSpeed() * 1000,
           ),
@@ -1021,28 +1091,18 @@ class DownloadService extends ChangeNotifier {
     );
     job.ffmpegSession = session;
     await completer.future;
-  }
 
-  Future<void> _extractAudioFile(String inputPath, String outputPath) async {
-    await _ensureDirectory(_directoryOf(outputPath));
-    // Pass arguments as a list: a single command string is split on spaces,
-    // which breaks any file name that contains them (most niconico titles do).
-    final session = await FFmpegKit.executeWithArguments(<String>[
-      '-i',
-      inputPath,
-      '-vn',
-      '-acodec',
-      'libmp3lame',
-      '-q:a',
-      '2',
-      '-y',
-      outputPath,
-    ]);
-    final returnCode = await session.getReturnCode();
-    if (!ReturnCode.isSuccess(returnCode)) {
-      final logs = await session.getAllLogsAsString();
-      throw Exception(_lastLogLine(logs));
+    if (job.cancelRequested || job.pauseRequested) return;
+    final finalFile = File(outputPath);
+    if (await finalFile.exists()) {
+      try {
+        await finalFile.delete();
+      } catch (_) {}
     }
+    await part.rename(outputPath);
+    job.partFile = null;
+    job.ffmpegOutput = false;
+    job.outputPath = outputPath;
   }
 
   void _fail(_DownloadJob job, String message) {
@@ -1206,10 +1266,11 @@ class DownloadService extends ChangeNotifier {
   }
 
   // ── transcripts ──────────────────────────────────────────────
-  // Transcripts come from the backend (Whisper via Groq on api.downforge.me)
-  // and only run when the user asks for one — from the download screen, the
-  // Transcripts tab, or a saved file's action sheet. There is no automatic
-  // pass and no on-device substitute.
+  // Transcripts are local-first: published captions are fetched on-device
+  // (NicoNico subtitle APIs / yt-dlp caption tracks). Only when no caption
+  // track exists does transcription fall back to the Whisper backend — the
+  // single remaining server call in the engine. Transcription only runs when
+  // the user asks for one; there is no automatic pass.
 
   DownloadItem? _findTranscript(String videoId) {
     for (final item in _history) {
@@ -1290,12 +1351,53 @@ class DownloadService extends ChangeNotifier {
     );
   }
 
+  /// Local-first transcript: published captions (on-device via yt-dlp or the
+  /// NicoNico subtitle/comment APIs) are used whenever they exist. The server
+  /// Whisper job is the only remaining network fallback in the whole engine.
+  Future<DownloadItem?> _tryLocalTranscript(
+    NicoVideoInfo video, {
+    void Function(double progress)? onProgress,
+  }) async {
+    try {
+      onProgress?.call(0.05);
+      if (video.platform == MediaPlatforms.niconicoId) {
+        final result = await TranscriptService().buildTranscript(video);
+        if (result.cues.isNotEmpty) {
+          onProgress?.call(0.5);
+          return await saveTranscript(video, result);
+        }
+        return null;
+      }
+      final cues = await _ytdlp.fetchCaptionCues(
+        video.sourceUrl,
+        language: preferences?.transcriptLanguage ?? 'ja',
+      );
+      if (cues.isEmpty) return null;
+      onProgress?.call(0.5);
+      return await saveTranscript(
+        video,
+        TranscriptResult(
+          source: TranscriptSource.subtitles,
+          cues: cues,
+          extension: 'srt',
+          title: AppStrings.subtitlesLabel,
+          language: preferences?.transcriptLanguage ?? 'ja',
+        ),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<DownloadItem> _transcribeVideo(
     NicoVideoInfo video, {
     void Function(double progress)? onProgress,
   }) async {
     final existing = _findTranscript(video.id);
     if (existing != null) return existing;
+
+    final local = await _tryLocalTranscript(video, onProgress: onProgress);
+    if (local != null) return local;
 
     try {
       final jobId = await _backend.startTranscription(
@@ -1432,6 +1534,7 @@ class _DownloadJob {
   DownloadProgress progress;
   CancelToken? cancelToken;
   FFmpegSession? ffmpegSession;
+  bool ffmpegOutput = false;
   File? partFile;
   String? outputPath;
   bool completionRegistered = false;

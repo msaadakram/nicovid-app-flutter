@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_strings.dart';
 import '../models/nico_video.dart';
+import '../models/media_platform.dart';
 import '../services/download_service.dart';
 import '../services/preferences_service.dart';
 import '../widgets/quality_sheet.dart' show estimateQualitySize;
@@ -39,6 +40,8 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
   String _audioFormat = 'mp3';
   String _audioQuality = '192';
 
+  bool get _audioOnly => MediaPlatforms.isAudioOnly(widget.video.platform);
+
   List<NicoQuality> get _usableQualities {
     final queue = widget.qualities.where((q) => q.isAvailable).toList();
     if (queue.isEmpty) return widget.qualities;
@@ -59,7 +62,7 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
   @override
   void initState() {
     super.initState();
-    _mode = widget.initialType == DownloadType.audio
+    _mode = _audioOnly || widget.initialType == DownloadType.audio
         ? _SaveMode.audio
         : _SaveMode.video;
     _selectedId = widget.defaultQualityId;
@@ -248,13 +251,15 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
   Widget _modeRow() {
     return Row(
       children: [
-        _ModeTile(
-          icon: Icons.smart_display_rounded,
-          label: AppStrings.ctrlVideo,
-          selected: _mode == _SaveMode.video,
-          onTap: () => setState(() => _mode = _SaveMode.video),
-        ),
-        const SizedBox(width: 10),
+        if (!_audioOnly) ...[
+          _ModeTile(
+            icon: Icons.smart_display_rounded,
+            label: AppStrings.ctrlVideo,
+            selected: _mode == _SaveMode.video,
+            onTap: () => setState(() => _mode = _SaveMode.video),
+          ),
+          const SizedBox(width: 10),
+        ],
         _ModeTile(
           icon: Icons.music_note_rounded,
           label: AppStrings.ctrlAudio,
@@ -295,9 +300,18 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            for (final format in const ['MP3', 'M4A', 'WAV']) ...[
+            for (final format in const [
+              'MP3',
+              'M4A',
+              'WAV',
+              'FLAC',
+              'AAC',
+              'OPUS',
+            ])
               _FormatChip(
                 label: format,
                 selected: _audioFormat == format.toLowerCase(),
@@ -306,8 +320,6 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
                   widget.preferences.setAudioFormat(_audioFormat);
                 },
               ),
-              const SizedBox(width: 8),
-            ],
           ],
         ),
         const SizedBox(height: 8),
@@ -520,7 +532,7 @@ class _DownloadOptionsScreenState extends State<DownloadOptionsScreen> {
               id: 'audio',
               label: AppStrings.typeAudio,
               videoBitrate: 0,
-              audioBitrate: int.tryParse(_audioQuality) ?? 192000,
+              audioBitrate: (int.tryParse(_audioQuality) ?? 192) * 1000,
             ),
             duration,
           )

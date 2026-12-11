@@ -17,6 +17,7 @@ class NicoVideoInfo {
     required this.tags,
     required this.qualities,
     required this.sourceUrl,
+    this.platform = 'niconico',
     this.isLive = false,
     this.requiresLogin = false,
   });
@@ -35,6 +36,9 @@ class NicoVideoInfo {
   final List<String> tags;
   final List<NicoQuality> qualities;
   final String sourceUrl;
+
+  /// Stable source id from `media_platform.dart` (or `universal`).
+  final String platform;
   final bool isLive;
   final bool requiresLogin;
 
@@ -46,48 +50,50 @@ class NicoVideoInfo {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'description': description,
-        'thumbnailUrl': thumbnailUrl,
-        'durationSeconds': durationSeconds,
-        'channelName': channelName,
-        'channelId': channelId,
-        'registeredAt': registeredAt?.toIso8601String(),
-        'viewCount': viewCount,
-        'commentCount': commentCount,
-        'likeCount': likeCount,
-        'tags': tags,
-        'sourceUrl': sourceUrl,
-        'isLive': isLive,
-        'requiresLogin': requiresLogin,
-        'qualities': qualities.map((q) => q.toJson()).toList(),
-      };
+    'id': id,
+    'title': title,
+    'description': description,
+    'thumbnailUrl': thumbnailUrl,
+    'durationSeconds': durationSeconds,
+    'channelName': channelName,
+    'channelId': channelId,
+    'registeredAt': registeredAt?.toIso8601String(),
+    'viewCount': viewCount,
+    'commentCount': commentCount,
+    'likeCount': likeCount,
+    'tags': tags,
+    'sourceUrl': sourceUrl,
+    'platform': platform,
+    'isLive': isLive,
+    'requiresLogin': requiresLogin,
+    'qualities': qualities.map((q) => q.toJson()).toList(),
+  };
 
   factory NicoVideoInfo.fromJson(Map<String, dynamic> json) => NicoVideoInfo(
-        id: json['id'] as String? ?? '',
-        title: json['title'] as String? ?? '',
-        description: json['description'] as String? ?? '',
-        thumbnailUrl: json['thumbnailUrl'] as String? ?? '',
-        durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
-        channelName: json['channelName'] as String? ?? '',
-        channelId: json['channelId'] as String? ?? '',
-        registeredAt: json['registeredAt'] == null
-            ? null
-            : DateTime.tryParse(json['registeredAt'] as String),
-        viewCount: (json['viewCount'] as num?)?.toInt() ?? 0,
-        commentCount: (json['commentCount'] as num?)?.toInt() ?? 0,
-        likeCount: (json['likeCount'] as num?)?.toInt() ?? 0,
-        tags: (json['tags'] as List<dynamic>? ?? const [])
-            .map((e) => e.toString())
-            .toList(),
-        qualities: (json['qualities'] as List<dynamic>? ?? const [])
-            .map((e) => NicoQuality.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        sourceUrl: json['sourceUrl'] as String? ?? '',
-        isLive: json['isLive'] as bool? ?? false,
-        requiresLogin: json['requiresLogin'] as bool? ?? false,
-      );
+    id: json['id'] as String? ?? '',
+    title: json['title'] as String? ?? '',
+    description: json['description'] as String? ?? '',
+    thumbnailUrl: json['thumbnailUrl'] as String? ?? '',
+    durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
+    channelName: json['channelName'] as String? ?? '',
+    channelId: json['channelId'] as String? ?? '',
+    registeredAt: json['registeredAt'] == null
+        ? null
+        : DateTime.tryParse(json['registeredAt'] as String),
+    viewCount: (json['viewCount'] as num?)?.toInt() ?? 0,
+    commentCount: (json['commentCount'] as num?)?.toInt() ?? 0,
+    likeCount: (json['likeCount'] as num?)?.toInt() ?? 0,
+    tags: (json['tags'] as List<dynamic>? ?? const [])
+        .map((e) => e.toString())
+        .toList(),
+    qualities: (json['qualities'] as List<dynamic>? ?? const [])
+        .map((e) => NicoQuality.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    sourceUrl: json['sourceUrl'] as String? ?? '',
+    platform: json['platform'] as String? ?? 'niconico',
+    isLive: json['isLive'] as bool? ?? false,
+    requiresLogin: json['requiresLogin'] as bool? ?? false,
+  );
 
   factory NicoVideoInfo.fromRawJson(String raw) =>
       NicoVideoInfo.fromJson(jsonDecode(raw) as Map<String, dynamic>);
@@ -132,28 +138,28 @@ class NicoQuality {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'label': label,
-        'height': height,
-        'width': width,
-        'videoBitrate': videoBitrate,
-        'audioBitrate': audioBitrate,
-        'isAvailable': isAvailable,
-        'videoUrl': videoUrl,
-        'audioUrl': audioUrl,
-        'isBackendResolved': isBackendResolved,
-      };
+    'id': id,
+    'label': label,
+    'height': height,
+    'width': width,
+    'videoBitrate': videoBitrate,
+    'audioBitrate': audioBitrate,
+    'isAvailable': isAvailable,
+    'videoUrl': videoUrl,
+    'audioUrl': audioUrl,
+    'isBackendResolved': isBackendResolved,
+  };
 
   factory NicoQuality.fromJson(Map<String, dynamic> json) => NicoQuality(
-        id: json['id'] as String? ?? '',
-        label: json['label'] as String? ?? '',
-        height: (json['height'] as num?)?.toInt(),
-        width: (json['width'] as num?)?.toInt(),
-        videoBitrate: (json['videoBitrate'] as num?)?.toInt(),
-        audioBitrate: (json['audioBitrate'] as num?)?.toInt(),
-        isAvailable: json['isAvailable'] as bool? ?? true,
-        videoUrl: json['videoUrl'] as String?,
-        audioUrl: json['audioUrl'] as String?,
-        isBackendResolved: json['isBackendResolved'] as bool? ?? false,
-      );
+    id: json['id'] as String? ?? '',
+    label: json['label'] as String? ?? '',
+    height: (json['height'] as num?)?.toInt(),
+    width: (json['width'] as num?)?.toInt(),
+    videoBitrate: (json['videoBitrate'] as num?)?.toInt(),
+    audioBitrate: (json['audioBitrate'] as num?)?.toInt(),
+    isAvailable: json['isAvailable'] as bool? ?? true,
+    videoUrl: json['videoUrl'] as String?,
+    audioUrl: json['audioUrl'] as String?,
+    isBackendResolved: json['isBackendResolved'] as bool? ?? false,
+  );
 }

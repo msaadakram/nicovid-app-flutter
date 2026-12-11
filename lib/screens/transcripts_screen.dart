@@ -5,10 +5,12 @@ import '../core/app_strings.dart';
 import '../core/app_theme.dart';
 import '../models/download_item.dart';
 import '../models/nico_video.dart';
+import '../models/media_platform.dart';
 import '../services/backend_niconico_service.dart';
 import '../services/download_service.dart';
 import '../services/niconico_service.dart';
 import '../services/preferences_service.dart';
+import '../services/ytdlp_service.dart';
 import 'transcript_reader_screen.dart';
 
 class TranscriptsScreen extends StatefulWidget {
@@ -94,10 +96,7 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
                   _buildFilters(),
                   if (_generating) _buildGeneratingBanner(),
                   if (transcripts.isEmpty)
-                    SizedBox(
-                      height: 360,
-                      child: _buildEmpty(),
-                    )
+                    SizedBox(height: 360, child: _buildEmpty())
                   else
                     _buildListSliver(transcripts),
                 ],
@@ -137,7 +136,7 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
   }
 
   Widget _buildHeadline() {
-    return  Padding(
+    return Padding(
       padding: EdgeInsets.fromLTRB(20, 4, 20, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,7 +180,11 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
         child: Row(
           children: [
             const SizedBox(width: 16),
-            const Icon(Icons.search_rounded, size: 21, color: AppColors.textMuted),
+            const Icon(
+              Icons.search_rounded,
+              size: 21,
+              color: AppColors.textMuted,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: TextField(
@@ -191,7 +194,7 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
                   fontWeight: FontWeight.w500,
                   color: AppColors.ink,
                 ),
-                decoration:  InputDecoration(
+                decoration: InputDecoration(
                   hintText: AppStrings.transcriptsSearchHint,
                   hintStyle: TextStyle(
                     color: AppColors.textMuted,
@@ -210,8 +213,11 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
               IconButton(
                 visualDensity: VisualDensity.compact,
                 onPressed: () => setState(() => _query = ''),
-                icon: const Icon(Icons.close_rounded,
-                    size: 18, color: AppColors.textMuted),
+                icon: const Icon(
+                  Icons.close_rounded,
+                  size: 18,
+                  color: AppColors.textMuted,
+                ),
               ),
             const SizedBox(width: 4),
           ],
@@ -221,7 +227,10 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
   }
 
   Widget _buildFilters() {
-    final labels = [(AppStrings.transcriptsFilterAll, 0), (AppStrings.transcriptsFilterReady, 1)];
+    final labels = [
+      (AppStrings.transcriptsFilterAll, 0),
+      (AppStrings.transcriptsFilterReady, 1),
+    ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       child: Row(
@@ -244,7 +253,9 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
-                      color: _tab == index ? Colors.white : AppColors.forestDeep,
+                      color: _tab == index
+                          ? Colors.white
+                          : AppColors.forestDeep,
                       letterSpacing: -0.1,
                     ),
                   ),
@@ -291,11 +302,14 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
                 color: AppColors.sage,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.article_rounded,
-                  size: 38, color: AppColors.forest),
+              child: const Icon(
+                Icons.article_rounded,
+                size: 38,
+                color: AppColors.forest,
+              ),
             ),
             const SizedBox(height: 18),
-             Text(
+            Text(
               AppStrings.transcriptsEmptyTitle,
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -306,7 +320,7 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
               ),
             ),
             const SizedBox(height: 8),
-             Text(
+            Text(
               AppStrings.transcriptsEmptyMessage,
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -322,12 +336,9 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
               child: OutlinedButton.icon(
                 onPressed: _generating ? null : _newTranscript,
                 icon: const Icon(Icons.link_rounded, size: 18),
-                label:  Text(
+                label: Text(
                   AppStrings.transcriptsGenerate,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
                 ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.forest,
@@ -362,15 +373,15 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
-                _generating
-                    ? Icons.graphic_eq_rounded
-                    : Icons.add_rounded,
+                _generating ? Icons.graphic_eq_rounded : Icons.add_rounded,
                 size: 21,
                 color: Colors.white,
               ),
               const SizedBox(width: 8),
               Text(
-                _generating ? AppStrings.transcribing : AppStrings.newTranscript,
+                _generating
+                    ? AppStrings.transcribing
+                    : AppStrings.newTranscript,
                 style: const TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w800,
@@ -400,8 +411,11 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
           children: [
             Row(
               children: [
-                const Icon(Icons.graphic_eq_rounded,
-                    size: 17, color: AppColors.forest),
+                const Icon(
+                  Icons.graphic_eq_rounded,
+                  size: 17,
+                  color: AppColors.forest,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -432,8 +446,9 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
                 value: _generateProgress > 0 ? _generateProgress : null,
                 minHeight: 4,
                 backgroundColor: AppColors.sageDeep,
-                valueColor:
-                    const AlwaysStoppedAnimation<Color>(AppColors.forest),
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  AppColors.forest,
+                ),
               ),
             ),
           ],
@@ -489,13 +504,21 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
   }
 
   Future<NicoVideoInfo> _resolveVideo(String input) async {
-    try {
-      final service = widget.niconicoService ?? NiconicoService();
-      return await service.fetchVideo(input);
-    } catch (_) {
-      final info = await BackendNiconicoService().fetchInfo(input);
-      return info.toNicoVideoInfo();
+    final normalizedUrl = MediaPlatforms.normalizeUrl(input);
+    if (normalizedUrl == null) {
+      throw BackendException(AppStrings.unsupportedMediaLink);
     }
+    if (MediaPlatforms.detect(normalizedUrl).id == MediaPlatforms.niconicoId) {
+      try {
+        final service = widget.niconicoService ?? NiconicoService();
+        return await service.fetchVideo(normalizedUrl);
+      } catch (_) {
+        // Fall through to on-device yt-dlp extraction below.
+      }
+    }
+    // On-device metadata; the server is contacted later only if Whisper
+    // transcription is needed (no published captions).
+    return YtdlpService().fetchVideo(normalizedUrl);
   }
 
   void _toast(String message) {
@@ -513,7 +536,6 @@ class _TranscriptsScreenState extends State<TranscriptsScreen> {
       ),
     );
   }
-
 }
 
 class _TranscriptRow extends StatelessWidget {
@@ -548,8 +570,11 @@ class _TranscriptRow extends StatelessWidget {
                     color: AppColors.sage,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: const Icon(Icons.description_rounded,
-                      size: 22, color: AppColors.forest),
+                  child: const Icon(
+                    Icons.description_rounded,
+                    size: 22,
+                    color: AppColors.forest,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -597,8 +622,11 @@ class _TranscriptRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded,
-                    size: 22, color: AppColors.textMuted),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 22,
+                  color: AppColors.textMuted,
+                ),
               ],
             ),
           ),
@@ -620,7 +648,7 @@ String _fileSize(int bytes) {
   return '${size.toStringAsFixed(unit == 0 ? 0 : 1)} ${units[unit]}';
 }
 
-/// Dialog that asks for a Niconico link to transcribe. It owns its text
+/// Dialog that asks for a supported media link to transcribe. It owns its text
 /// controller so the controller lives exactly as long as the dialog.
 class _TranscriptLinkDialog extends StatefulWidget {
   const _TranscriptLinkDialog();
@@ -641,25 +669,23 @@ class _TranscriptLinkDialogState extends State<_TranscriptLinkDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title:  Text(AppStrings.newTranscript),
+      title: Text(AppStrings.newTranscript),
       content: TextField(
         controller: _controller,
         autofocus: true,
         keyboardType: TextInputType.url,
         textInputAction: TextInputAction.go,
-        decoration: const InputDecoration(
-          hintText: 'https://www.nicovideo.jp/watch/sm9',
-        ),
+        decoration: InputDecoration(hintText: AppStrings.pasteLink),
         onSubmitted: (value) => Navigator.pop(context, value.trim()),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child:  Text(AppStrings.cancel),
+          child: Text(AppStrings.cancel),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _controller.text.trim()),
-          child:  Text(AppStrings.transcribeAction),
+          child: Text(AppStrings.transcribeAction),
         ),
       ],
     );

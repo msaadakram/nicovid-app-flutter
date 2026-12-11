@@ -21,6 +21,7 @@ void main() {
     await service.startDownload(
       DownloadRequest(video: _video, quality: _video.qualities.first),
     );
+    await _waitUntil(() => notifier.events.contains('completed'));
     await _waitUntil(() => service.history.isNotEmpty);
 
     expect(notifier.events, contains('completed'));

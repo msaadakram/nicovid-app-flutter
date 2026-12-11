@@ -66,7 +66,10 @@ void main() {
       await service.startDownload(
         DownloadRequest(video: _video, quality: _video.qualities.first),
       );
-      await _waitUntil(() => service.history.isNotEmpty);
+      await _waitUntil(
+        () =>
+            service.history.any((item) => item.title.contains('Listing Video')),
+      );
       await service.loadHistory();
 
       expect(service.history.length, 2);

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../core/app_strings.dart';
 import '../models/nico_video.dart';
+import '../models/media_platform.dart';
+import 'platform_logo.dart';
 
 class MediaPreviewCard extends StatelessWidget {
   const MediaPreviewCard({
@@ -25,9 +27,8 @@ class MediaPreviewCard extends StatelessWidget {
   final VoidCallback? onThumbnail;
   final VoidCallback? onTranscript;
 
-  bool get _canPlay => qualities.any(
-        (q) => (q.videoUrl ?? '').trim().isNotEmpty,
-      );
+  bool get _canPlay =>
+      qualities.any((q) => (q.videoUrl ?? '').trim().isNotEmpty);
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +47,9 @@ class MediaPreviewCard extends StatelessWidget {
           Stack(
             children: [
               ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(18),
+                ),
                 child: AspectRatio(
                   aspectRatio: 16 / 9,
                   child: video.thumbnailUrl.isEmpty
@@ -60,14 +63,19 @@ class MediaPreviewCard extends StatelessWidget {
                               child: SizedBox(
                                 width: 24,
                                 height: 24,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               ),
                             ),
                           ),
                           errorWidget: (_, _, _) => Container(
                             color: AppColors.greyLight,
-                            child: const Icon(Icons.movie_rounded,
-                                color: AppColors.textMuted, size: 40),
+                            child: const Icon(
+                              Icons.movie_rounded,
+                              color: AppColors.textMuted,
+                              size: 40,
+                            ),
                           ),
                         ),
                 ),
@@ -80,7 +88,9 @@ class MediaPreviewCard extends StatelessWidget {
                     if (quality != null)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.black.withValues(alpha: 0.55),
                           borderRadius: BorderRadius.circular(6),
@@ -101,31 +111,36 @@ class MediaPreviewCard extends StatelessWidget {
                         color: Colors.black.withValues(alpha: 0.45),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.live_tv_rounded,
-                          size: 18, color: Colors.white),
+                      child: PlatformLogo(
+                        platform: MediaPlatforms.byId(video.platform),
+                        size: 18,
+                      ),
                     ),
                   ],
                 ),
               ),
               if (_canPlay)
                 Positioned(
-                right: 10,
-                bottom: 10,
-                child: InkWell(
-                  onTap: onPlay,
-                  borderRadius: BorderRadius.circular(30),
-                  child: Container(
-                    width: 48,
-                    height: 48,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
+                  right: 10,
+                  bottom: 10,
+                  child: InkWell(
+                    onTap: onPlay,
+                    borderRadius: BorderRadius.circular(30),
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.play_arrow_rounded,
+                        color: Colors.black,
+                        size: 30,
+                      ),
                     ),
-                    child: const Icon(Icons.play_arrow_rounded,
-                        color: Colors.black, size: 30),
                   ),
                 ),
-              ),
             ],
           ),
           Padding(
@@ -162,7 +177,7 @@ class MediaPreviewCard extends StatelessWidget {
                   child: ElevatedButton.icon(
                     onPressed: onDownload,
                     icon: const Icon(Icons.download_rounded, size: 18),
-                    label:  Text(AppStrings.download),
+                    label: Text(AppStrings.download),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.colorPrimary,
                       foregroundColor: Colors.white,
@@ -216,11 +231,7 @@ class MediaPreviewCard extends StatelessWidget {
 }
 
 class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.icon,
-    required this.label,
-    this.onTap,
-  });
+  const _QuickAction({required this.icon, required this.label, this.onTap});
 
   final IconData icon;
   final String label;

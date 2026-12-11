@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/app_strings.dart';
 import 'core/app_theme.dart';
+import 'models/media_platform.dart';
 import 'screens/home_shell.dart';
 import 'screens/language_screen.dart';
 import 'screens/splash_screen.dart';
@@ -100,14 +101,16 @@ class _NicoVidAppState extends State<NicoVidApp> {
         // The language choice always comes first, even when the app was opened
         // from a Niconico link. Keep that link for the home screen afterwards.
         if (!_chosen) {
-          if (isNiconicoLink(name)) _pendingInitialUrl = name;
+          if (isSupportedMediaLink(name)) _pendingInitialUrl = name;
           return MaterialPageRoute<void>(
             settings: settings,
             builder: (_) => LanguageScreen(preferences: widget.preferences),
           );
         }
 
-        final initialUrl = isNiconicoLink(name) ? name : _pendingInitialUrl;
+        final initialUrl = isSupportedMediaLink(name)
+            ? name
+            : _pendingInitialUrl;
         if (initialUrl != null) {
           _pendingInitialUrl = null;
           return MaterialPageRoute<void>(
@@ -151,3 +154,8 @@ bool isNiconicoLink(String value) {
   if (!uri.host.toLowerCase().contains('nicovideo.jp')) return false;
   return uri.path.contains('/watch/');
 }
+
+/// True for NicoNico deep links and every named website platform registered in
+/// the Android manifest. Other Universal URLs can always be pasted in Home.
+bool isSupportedMediaLink(String value) =>
+    isNiconicoLink(value) || MediaPlatforms.isKnownDeepLink(value);

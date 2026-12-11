@@ -439,7 +439,9 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     final total = job.knownTotalBytes;
     final remaining = job.remainingBytes;
     final details = <String>[
-      job.isAudio ? 'MP3' : 'MP4',
+      job.isAudio
+          ? widget.preferences.audioFormat.toUpperCase()
+          : AppStrings.typeVideo,
       if ((job.videoId ?? '').isNotEmpty) job.videoId!,
     ].join(' · ');
 

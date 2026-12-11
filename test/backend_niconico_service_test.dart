@@ -257,6 +257,149 @@ void main() {
       );
     });
 
+    test(
+      'universal platforms use website routes and keep audio-only fallback',
+      () async {
+        String? requestedPath;
+        Map<String, dynamic>? capturedBody;
+        final adapter = _ScriptedAdapter((options) {
+          requestedPath = options.uri.path;
+          capturedBody = options.data as Map<String, dynamic>;
+          return _Response(
+            body: jsonEncode(<String, dynamic>{
+              'success': true,
+              'data': <String, dynamic>{
+                'id': 'track-1',
+                'platform': 'generic',
+                'title': 'Public track',
+                'duration': 180.0,
+                'videoFormats': <dynamic>[],
+              },
+            }),
+            status: 200,
+          );
+        });
+        final service = BackendNiconicoService(
+          dio: Dio()..httpClientAdapter = adapter,
+        );
+
+        final info = await service.fetchInfo(
+          'https://artist.bandcamp.com/track/public-track',
+        );
+        final video = info.toNicoVideoInfo();
+
+        expect(requestedPath, '/api/info');
+        expect(
+          capturedBody!['url'],
+          'https://artist.bandcamp.com/track/public-track',
+        );
+        expect(video.platform, 'bandcamp');
+        expect(video.durationSeconds, 180);
+        expect(video.qualities, hasLength(1));
+        expect(video.qualities.single.id, 'best');
+        expect(video.qualities.single.isBackendResolved, isTrue);
+      },
+    );
+
+    test('dedicated platform downloads use their own API route', () async {
+      String? requestedPath;
+      Map<String, dynamic>? capturedBody;
+      final adapter = _ScriptedAdapter((options) {
+        requestedPath = options.uri.path;
+        capturedBody = options.data as Map<String, dynamic>;
+        return _Response(
+          body: jsonEncode(<String, dynamic>{
+            'success': true,
+            'data': <String, dynamic>{'jobId': 'tiktok-job'},
+          }),
+          status: 202,
+        );
+      });
+      final service = BackendNiconicoService(
+        dio: Dio()..httpClientAdapter = adapter,
+      );
+
+      final jobId = await service.startAudioDownload(
+        'vm.tiktok.com/clip',
+        format: 'flac',
+      );
+
+      expect(jobId, 'tiktok-job');
+      expect(requestedPath, '/api/tiktok/audio');
+      expect(capturedBody!['url'], 'https://vm.tiktok.com/clip');
+      expect(capturedBody!['format'], 'flac');
+    });
+
+    test('YouTube is rejected before any backend request', () async {
+      var requestCount = 0;
+      final adapter = _ScriptedAdapter((options) {
+        requestCount++;
+        return _Response(body: '{}', status: 500);
+      });
+      final service = BackendNiconicoService(
+        dio: Dio()..httpClientAdapter = adapter,
+      );
+
+      await expectLater(
+        () => service.fetchInfo('https://www.youtube.com/watch?v=abc'),
+        throwsA(isA<BackendException>()),
+      );
+      expect(requestCount, 0);
+    });
+
+    test('accepts numeric strings from universal APIs', () async {
+      final adapter = _ScriptedAdapter((options) {
+        return _Response(
+          body: jsonEncode(<String, dynamic>{
+            'success': true,
+            'data': <String, dynamic>{
+              'id': 'clip-1',
+              'platform': 'generic',
+              'title': 'String counters',
+              'duration': '90',
+              'viewCount': '1234',
+              'videoFormats': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'format_id': '720',
+                  'width': '1280',
+                  'height': '720',
+                  'tbr': '5000',
+                },
+              ],
+            },
+          }),
+          status: 200,
+        );
+      });
+      final service = BackendNiconicoService(
+        dio: Dio()..httpClientAdapter = adapter,
+      );
+
+      final info = await service.fetchInfo('https://example.com/watch/clip-1');
+      final video = info.toNicoVideoInfo();
+
+      expect(video.durationSeconds, 90);
+      expect(video.viewCount, 1234);
+      expect(video.qualities.single.width, 1280);
+      expect(video.qualities.single.videoBitrate, 5000000);
+    });
+
+    test('job progress accepts numeric strings', () {
+      final job = BackendJob.fromJson(<String, dynamic>{
+        'jobId': 'job-1',
+        'status': 'downloading',
+        'progress': '42.5',
+        'downloaded': '1024',
+        'total': '4096',
+        'speed': '512.5',
+      });
+
+      expect(job.progress, 42.5);
+      expect(job.downloadedBytes, 1024);
+      expect(job.totalBytes, 4096);
+      expect(job.speedBytesPerSecond, 512.5);
+    });
+
     test('isBackendResolved survives a json round trip', () {
       const original = NicoQuality(
         id: '360p',

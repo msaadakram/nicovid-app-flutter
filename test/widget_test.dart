@@ -36,7 +36,7 @@ void main() {
     expect(find.text('Nico'), findsOneWidget);
     expect(find.text('Vid'), findsOneWidget);
     expect(find.text('Paste'), findsOneWidget);
-    expect(find.text('Find video'), findsOneWidget);
+    expect(find.text(AppStrings.findVideo), findsOneWidget);
   });
 
   testWidgets('bottom navigation switches tabs', (tester) async {
@@ -64,7 +64,7 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Account'), findsNothing); // sanity: no old layout
-    expect(find.text('Niconico'), findsOneWidget);
+    expect(find.text(AppStrings.platformNiconico), findsOneWidget);
 
     await tester.tap(find.text('Home').first);
     await tester.pumpAndSettle();
@@ -91,8 +91,9 @@ void main() {
     expect(preferences.hasChosenLanguage, isFalse);
   });
 
-  testWidgets('choosing Japanese switches every screen to Japanese',
-      (tester) async {
+  testWidgets('choosing Japanese switches every screen to Japanese', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await PreferencesService.load();
 
@@ -116,7 +117,7 @@ void main() {
 
     // The whole home screen is Japanese now.
     expect(find.text('好きなものを、手元に。'), findsOneWidget);
-    expect(find.text('動画を探す'), findsOneWidget);
+    expect(find.text(AppStrings.findVideo), findsOneWidget);
     expect(find.text('ホーム'), findsOneWidget);
     expect(find.text('Paste'), findsNothing);
 

@@ -8,13 +8,19 @@ import 'package:nicovid/core/app_strings.dart';
 import 'package:nicovid/core/app_theme.dart';
 import 'package:nicovid/models/download_item.dart';
 import 'package:nicovid/models/nico_video.dart';
+import 'package:nicovid/models/media_platform.dart';
 import 'package:nicovid/screens/download_options_screen.dart';
 import 'package:nicovid/screens/download_progress_screen.dart';
 import 'package:nicovid/screens/home_screen.dart';
+import 'package:nicovid/screens/platform_help_screen.dart';
+import 'package:nicovid/screens/video_unavailable_screen.dart';
 import 'package:nicovid/services/download_service.dart';
+import 'package:nicovid/services/ytdlp_service.dart';
 import 'package:nicovid/services/niconico_service.dart';
 import 'package:nicovid/services/preferences_service.dart';
 import 'package:nicovid/widgets/media_preview_card.dart';
+import 'package:nicovid/widgets/platform_logo.dart';
+import 'package:nicovid/widgets/supported_platforms_grid.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeDownloadService extends DownloadService {
@@ -175,6 +181,34 @@ audio128.m3u8
   }
 }
 
+/// A canned yt-dlp `--dump-json` payload served by the on-device extractor.
+Map<String, dynamic> _ytDlpClipJson() => <String, dynamic>{
+  'id': 'post-1',
+  'title': 'Universal clip',
+  'duration': 12,
+  'thumbnail': '',
+  'formats': <Map<String, dynamic>>[
+    <String, dynamic>{
+      'format_id': 'video-720',
+      'url': 'https://cdn.example.test/clip-720.mp4',
+      'height': 720,
+      'width': 1280,
+      'ext': 'mp4',
+      'vcodec': 'avc1',
+      'acodec': 'none',
+      'tbr': 2000,
+    },
+    <String, dynamic>{
+      'format_id': 'audio-128',
+      'url': 'https://cdn.example.test/clip-audio.m4a',
+      'ext': 'm4a',
+      'vcodec': 'none',
+      'acodec': 'mp4a',
+      'abr': 128,
+    },
+  ],
+};
+
 void main() {
   setUp(() {
     AppStrings.language = AppLanguage.english;
@@ -186,6 +220,7 @@ void main() {
     required DownloadService service,
     required List<int> openedTabs,
     String? initialUrl,
+    YtdlpService? ytdlpService,
   }) async {
     final preferences = await PreferencesService.load();
     final dio = Dio()..httpClientAdapter = _HomeAdapter();
@@ -199,6 +234,7 @@ void main() {
             downloadService: service,
             onOpenTab: openedTabs.add,
             initialUrl: initialUrl,
+            ytdlpService: ytdlpService,
           ),
         ),
       ),
@@ -219,7 +255,18 @@ void main() {
     expect(find.text(AppStrings.homeHeadline), findsOneWidget);
     expect(find.text(AppStrings.findVideo), findsOneWidget);
     expect(find.text(AppStrings.nothingSavedYet), findsOneWidget);
+    expect(find.byType(SupportedPlatformsGrid), findsOneWidget);
+    expect(find.byType(PlatformLogo), findsNWidgets(32));
+    for (final platform in MediaPlatforms.supported) {
+      expect(
+        find.byKey(ValueKey<String>('platform-${platform.id}')),
+        findsOneWidget,
+      );
+      expect(find.text(platform.name), findsOneWidget);
+    }
 
+    await tester.ensureVisible(find.text(AppStrings.viewAll));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(AppStrings.viewAll));
     await tester.pumpAndSettle();
     expect(openedTabs, <int>[1]);
@@ -322,6 +369,8 @@ void main() {
     expect(find.text('Saved clip'), findsOneWidget);
     expect(find.textContaining('HD 720p'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Saved clip'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Saved clip'));
     await tester.pumpAndSettle();
     expect(openedTabs, <int>[1]);
@@ -368,6 +417,53 @@ void main() {
     expect(service.lastRequest?.type, DownloadType.video);
     expect(service.lastRequest?.quality.videoUrl, isNotNull);
     expect(find.byType(DownloadProgressScreen), findsOneWidget);
+  });
+
+  testWidgets('tapping a platform logo opens its help page', (tester) async {
+    await pumpHome(
+      tester,
+      service: _FakeDownloadService(),
+      openedTabs: <int>[],
+    );
+
+    final tile = find.byKey(const ValueKey<String>('platform-soundcloud'));
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PlatformHelpScreen), findsOneWidget);
+    expect(find.text(AppStrings.platformHelpAudioFirst), findsOneWidget);
+  });
+
+  testWidgets('non-NicoNico links resolve on-device via yt-dlp', (
+    tester,
+  ) async {
+    var ytDlpCalls = 0;
+    final ytdlp = YtdlpService(
+      infoOverride: (_) async {
+        ytDlpCalls++;
+        return _ytDlpClipJson();
+      },
+    );
+    await pumpHome(
+      tester,
+      service: _FakeDownloadService(),
+      openedTabs: <int>[],
+      ytdlpService: ytdlp,
+    );
+
+    await tester.enterText(
+      find.byType(TextField),
+      'https://x.com/example/status/123',
+    );
+    await tester.tap(find.text(AppStrings.findVideo));
+    await tester.pumpAndSettle();
+
+    expect(ytDlpCalls, 1);
+    expect(find.byType(MediaPreviewCard), findsOneWidget);
+    expect(find.text('Universal clip'), findsOneWidget);
+    expect(find.byType(VideoUnavailableScreen), findsNothing);
   });
 
   testWidgets('auto-download starts as soon as the link resolves', (

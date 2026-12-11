@@ -4,6 +4,9 @@ import android.content.ContentValues
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import com.yausername.ffmpeg.FFmpeg
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -32,6 +35,77 @@ class MainActivity : FlutterActivity() {
                     } catch (e: Exception) {
                         result.success(mapOf("success" to false, "error" to (e.message ?: "save failed")))
                     }
+                }
+                else -> result.notImplemented()
+            }
+        }
+        // On-device yt-dlp bridge: metadata extraction (and its bundled
+        // FFmpeg) runs entirely inside the app — no extraction server. The
+        // backend is now contacted only for Whisper transcripts.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "nicovid/ytdlp"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "init" -> {
+                    Thread {
+                        try {
+                            YoutubeDL.init(this@MainActivity)
+                            FFmpeg.init(this@MainActivity)
+                            runOnUiThread {
+                                try {
+                                    result.success(true)
+                                } catch (_: Throwable) {
+                                }
+                            }
+                        } catch (e: Throwable) {
+                            // Catch Throwable (not just Exception): an Error
+                            // escaping this thread would kill the whole app.
+                            runOnUiThread {
+                                try {
+                                    result.error(
+                                        "ytdlp_init_failed",
+                                        e.message ?: "yt-dlp initialization failed",
+                                        null
+                                    )
+                                } catch (_: Throwable) {
+                                }
+                            }
+                        }
+                    }.start()
+                }
+                "getInfoJson" -> {
+                    val url = call.argument<String>("url")
+                    if (url.isNullOrBlank()) {
+                        result.error("invalid_args", "url is required", null)
+                        return@setMethodCallHandler
+                    }
+                    Thread {
+                        try {
+                            val request = YoutubeDLRequest(url)
+                            request.addOption("-j")
+                            request.addOption("--no-playlist")
+                            request.addOption("--no-warnings")
+                            val response = YoutubeDL.execute(request)
+                            runOnUiThread {
+                                try {
+                                    result.success(response.out)
+                                } catch (_: Throwable) {
+                                }
+                            }
+                        } catch (e: Throwable) {
+                            runOnUiThread {
+                                try {
+                                    result.error(
+                                        "ytdlp_failed",
+                                        (e.message ?: "yt-dlp failed").take(500),
+                                        null
+                                    )
+                                } catch (_: Throwable) {
+                                }
+                            }
+                        }
+                    }.start()
                 }
                 else -> result.notImplemented()
             }

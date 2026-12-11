@@ -43,7 +43,7 @@ class AppStrings {
   static const String appNameSuffix = 'Vid';
   static const String appName = 'NicoVid';
 
-  static String get forNiconico => _t('FOR NICONICO', 'NICONICO 向け');
+  static String get forNiconico => _t('FOR 32 PLATFORMS', '32プラットフォーム対応');
   static String get tagline =>
       _t('Video, audio, and every word.', '動画も、音声も、すべての言葉も。');
 
@@ -55,7 +55,7 @@ class AppStrings {
 
   // ── home ─────────────────────────────────────────────────────────
   static String get pasteLink =>
-      _t('Paste Niconico video link here...', 'Niconicoの動画リンクを貼り付け...');
+      _t('Paste any supported media link...', '対応メディアのリンクを貼り付け...');
   static String get paste => _t('Paste', '貼り付け');
   static String get download => _t('Download', 'ダウンロード');
   static String get processing => _t('Processing...', '処理中...');
@@ -66,10 +66,52 @@ class AppStrings {
   static String get fetchingMediaDetails =>
       _t('Fetching video details—almost there...', '動画情報を取得しています—まもなく…');
 
-  static String get platformNiconico => 'Niconico';
+  static String get platformNiconico => _t('Multi-platform', 'マルチプラットフォーム');
   static String get platformNiconicoSub => _t('Videos', '動画');
   static String get platformLive => _t('Live', 'ライブ');
   static String get platformLiveSub => _t('Streaming', '配信');
+
+  // ── platform help page ───────────────────────────────────────────
+  static String get platformHelpHow => _t('HOW TO DOWNLOAD', 'ダウンロード方法');
+  static String get platformHelpStep1 => _t(
+    'Open the platform app or website and copy a public link.',
+    '対象アプリやサイトを開き、公開リンクをコピーします。',
+  );
+  static String get platformHelpStep2 => _t(
+    'Choose this platform below, then paste the link on the Home screen.',
+    '下でこのプラットフォームを選び、ホーム画面にリンクを貼り付けます。',
+  );
+  static String get platformHelpStep3 => _t(
+    'Pick video, audio, or transcript and save it to your device.',
+    '動画・音声・文字起こしを選んで端末に保存します。',
+  );
+  static String get platformHelpSupported => _t('SUPPORTED LINKS', '対応リンク');
+  static String get platformHelpExample => _t('Link format', 'リンクの形式');
+  static String get platformHelpOutputs => _t('AVAILABLE OUTPUTS', '保存できる形式');
+  static String get platformHelpUse =>
+      _t('Choose this platform', 'このプラットフォームを選ぶ');
+  static String get platformHelpOfficial =>
+      _t('Open official site', '公式サイトを開く');
+  static String get platformHelpPublicOnly => _t(
+    'Only public links work. Private, login-only, or paid content cannot be saved.',
+    '公開リンクのみ対応しています。非公開・ログイン限定・有料コンテンツは保存できません。',
+  );
+  static String get platformHelpAudioFirst => _t(
+    'Audio-first platform: downloads open in Audio mode.',
+    '音声中心のプラットフォームです。音声モードでダウンロードを開始します。',
+  );
+  static String get platformHelpUniversal => _t(
+    'Resolved through the Universal engine used by the website.',
+    'ウェブサイトと同じユニバーサルエンジンで取得します。',
+  );
+  static String get platformHelpDedicated => _t(
+    'Uses the optimized dedicated downloader for this platform.',
+    'このプラットフォーム専用の最適化された取得処理を使います。',
+  );
+  static String get platformHelpNoBrowser => _t(
+    'Could not open the browser. Check that a browser is installed.',
+    'ブラウザを開けませんでした。ブラウザがインストールされているか確認してください。',
+  );
 
   static String get easyToDownload => _t('Easy to Download', 'かんたんダウンロード');
   static String get easyToDownloadSubtitle =>
@@ -86,23 +128,37 @@ class AppStrings {
   static String get startWithLink => _t('START WITH A LINK', 'リンクから始める');
   static String get nextOfflineFavorite =>
       _t('Your next offline favorite', '次にオフラインで楽しむ一本');
-  static String get findVideo => _t('Find video', '動画を探す');
+  static String get findVideo => _t('Find media', 'メディアを探す');
+  static String get supportedPlatformsLabel =>
+      _t('SUPPORTED PLATFORMS', '対応プラットフォーム');
+  static String get supportedPlatformsSubtitle => _t(
+    '32 services with their official logos. Universal links work too.',
+    '32サービスに対応。ユニバーサルリンクも利用できます。',
+  );
+  static String get universalSupportCaption => _t(
+    '+ 1,000 more public sites through Universal · YouTube excluded',
+    'ユニバーサル対応で1,000以上の公開サイト · YouTubeは除く',
+  );
   static String get recentDownloadsLabel => _t('RECENT DOWNLOADS', '最近のダウンロード');
   static String get viewAll => _t('View all', 'すべて見る');
   static String get responsibleCaption => _t(
     'Download only content you own or have permission to save. '
-        "Respect Niconico's terms.",
+        "Respect each platform's terms.",
     '保存する権利のあるコンテンツのみをダウンロードしてください。'
-        'Niconicoの利用規約を守りましょう。',
+        '各プラットフォームの利用規約を守りましょう。',
   );
 
   static String get clipboardEmpty => _t('Clipboard is empty', 'クリップボードは空です');
   static String get pasteLinkFirst =>
-      _t('Paste a Niconico link first', '先にNiconicoのリンクを貼り付けてください');
+      _t('Paste a supported media link first', '先に対応メディアのリンクを貼り付けてください');
+  static String get unsupportedMediaLink => _t(
+    'Enter a valid public media URL. YouTube is not supported.',
+    '有効な公開メディアURLを入力してください。YouTubeには対応していません。',
+  );
   static String get loadVideoError => _t(
-    "We couldn't load this video right now. "
+    "We couldn't load this media right now. "
         'Check the link and your connection, then try again.',
-    '動画を読み込めませんでした。'
+    'メディアを読み込めませんでした。'
         'リンクと通信状況を確認して、もう一度お試しください。',
   );
   static String get noStreamReturned => _t(
@@ -226,8 +282,8 @@ class AppStrings {
   static String get downloadsEmptyTitle =>
       _t('Your offline library starts here', 'オフラインライブラリはここから');
   static String get downloadsEmptyMessage => _t(
-    'Save a Niconico video or audio track, then find it here anytime.',
-    'Niconicoの動画や音声を保存すると、いつでもここで確認できます。',
+    'Save video or audio from any supported platform, then find it here anytime.',
+    '対応プラットフォームの動画や音声を保存すると、いつでもここで確認できます。',
   );
   static String get pasteFirstLink =>
       _t('Paste your first link', '最初のリンクを貼り付ける');
@@ -299,9 +355,9 @@ class AppStrings {
       _t('Public videos · No account connected', '公開動画 · アカウントは未接続');
   static String openUrl(String url) => _t('Open $url', '$url を開く');
   static String get shareText => _t(
-    'NicoVid - save Niconico (nicovideo.jp) videos to your phone. '
-        'Free and open source.',
-    'NicoVid - Niconico (nicovideo.jp) の動画を手元に保存。'
+    'NicoVid - save video, audio and transcripts from 32 platforms to your '
+        'phone. Free and open source.',
+    'NicoVid - 32のプラットフォームから動画・音声・文字起こしを端末に保存。'
         '無料・オープンソース。',
   );
 
@@ -324,15 +380,15 @@ class AppStrings {
       _t('Responsible Downloading', '責任あるダウンロードを');
   static String get contentDisclaimerBody => _t(
     'Only download content you own or have permission to save. '
-        'We are not affiliated with Niconico or DWANGO.',
+        'NicoVid is not affiliated with the listed platforms.',
     '保存する権利のあるコンテンツのみをダウンロードしてください。'
-        'NiconicoやDWANGOとは提携していません。',
+        'NicoVidは掲載各サービスと提携していません。',
   );
   static String get tutorialTitle => _t('How to Download Media', 'ダウンロードの手順');
   static String get tutorialStep1Title => _t('1. Copy Link', '1. リンクをコピー');
   static String get tutorialStep1Desc => _t(
-    "Open Niconico, tap Share, and choose 'Copy Link'.",
-    'Niconicoを開き、共有から「リンクをコピー」を選びます。',
+    "Open your platform's app or website, tap Share, and choose 'Copy Link'.",
+    '対象サービスのアプリやサイトを開き、共有から「リンクをコピー」を選びます。',
   );
   static String get tutorialStep2Title => _t('2. Paste in App', '2. アプリに貼り付け');
   static String get tutorialStep2Desc => _t(
@@ -397,8 +453,8 @@ class AppStrings {
   static String get transcriptsEmptyTitle =>
       _t('No transcripts yet', 'まだ文字起こしがありません');
   static String get transcriptsEmptyMessage => _t(
-    'Generate a transcript from any Niconico video — the audio is read by AI and saved as text.',
-    'Niconicoの動画から文字起こしを生成できます。AIが音声を読み取り、テキストとして保存します。',
+    'Generate a transcript from a supported media link — the audio is read by AI and saved as text.',
+    '対応メディアのリンクから文字起こしを生成できます。AIが音声を読み取り、テキストとして保存します。',
   );
   static String get transcriptsGenerate =>
       _t('Generate from a link', 'リンクから生成');
@@ -483,8 +539,8 @@ class AppStrings {
   );
   static String get downloadOptionsTitle => _t('Download options', 'ダウンロード設定');
   static String get niconicoVideoFound =>
-      _t('NICONICO / VIDEO FOUND', 'NICONICO / 動画が見つかりました');
-  static String get publicVideo => _t('Public video', '公開動画');
+      _t('PUBLIC MEDIA FOUND', '公開メディアが見つかりました');
+  static String get publicVideo => _t('Public media', '公開メディア');
   static String get videoQuality => _t('Video quality', '動画画質');
   static String get exportFormatPlainText =>
       _t('TXT · plain text', 'TXT · プレーンテキスト');
@@ -503,11 +559,10 @@ class AppStrings {
   static String get qualityBest => _t('Best', '最高');
   static String get unavailable => _t('Unavailable', '利用不可');
   static String get saveAudioAsMp3 =>
-      _t('Save the audio track as an MP3 file', '音声トラックをMP3ファイルとして保存');
+      _t('Save the audio track in the selected format', '選択した形式で音声トラックを保存');
   static String get pickResolution =>
       _t('Pick a resolution to save this video', '保存する解像度を選択');
-  static String get downloadAudioMp3 =>
-      _t('Download Audio (MP3)', '音声をダウンロード (MP3)');
+  static String get downloadAudioMp3 => _t('Download audio', '音声をダウンロード');
   static String get mp4Hd => _t('MP4 · HD', 'MP4 · HD');
 
   // ── download progress ────────────────────────────────────────────
@@ -615,8 +670,8 @@ class AppStrings {
   static String get unavailableCheckLink =>
       _t('The link may be incomplete.', 'リンクが不完全な可能性があります。');
   static String get unavailableCheckService => _t(
-    'Niconico may be temporarily unavailable.',
-    'Niconicoが一時的に利用できない可能性があります。',
+    'The source platform may be temporarily unavailable.',
+    '取得元のサービスが一時的に利用できない可能性があります。',
   );
   static String get unavailableTryAgain => _t('Try again', 'もう一度試す');
   static String get unavailableEditLink => _t('Edit link', 'リンクを編集');
@@ -629,7 +684,7 @@ class AppStrings {
 
   // ── player ───────────────────────────────────────────────────────
   static String get quality => _t('Quality', '画質');
-  static String get niconico => 'Niconico';
+  static String get niconico => _t('Online', 'オンライン');
   static String get downloadThisVideo =>
       _t('Download this video', 'この動画をダウンロード');
   static String get previewUnavailable =>

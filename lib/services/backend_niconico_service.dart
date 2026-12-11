@@ -3,13 +3,15 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 
 import '../models/nico_video.dart';
+import '../models/media_platform.dart';
 import '../core/app_strings.dart';
 
-/// Client for the NicoVid backend (https://api.downforge.me).
+/// Client for the multi-platform NicoVid backend (https://api.downforge.me).
 ///
-/// The backend wraps yt-dlp + ffmpeg behind a job queue:
-/// - metadata + renditions via `POST /api/niconico/info`
-/// - server-side download via `POST /api/niconico/download` (and `/audio`)
+/// The backend wraps yt-dlp + ffmpeg behind a job queue. It uses the same
+/// dedicated and universal platform routes as the website:
+/// - metadata + renditions via `POST /api/<platform>/info` or `/api/info`
+/// - server-side download via `POST /api/<platform>/download` (and `/audio`)
 /// - transcript (Whisper) via `POST /api/transcribe`
 /// - job polling via `GET /api/job/:id`, result via `GET /job/:id/result`
 /// - final file via `GET /download/:filename` (Range supported, short TTL)
@@ -27,21 +29,27 @@ class BackendNiconicoService {
     'Accept': 'application/json',
   };
 
-  /// Fetch title/duration/thumbnail/formats for a niconico watch URL.
+  /// Fetch title/duration/thumbnail/formats for any website-supported URL.
   Future<BackendVideoInfo> fetchInfo(String url) async {
-    final response = await _dio.post<dynamic>(
-      '$baseUrl/api/niconico/info',
-      data: <String, dynamic>{'url': url},
-      options: Options(headers: _headers),
-    );
-    final json = _unwrap(response.data);
-    final data = _map(_asMap(json?['data']));
-    if (data == null) {
-      throw BackendException(
-        AppStrings.serverVideoDetailsUnreadable(response.statusCode ?? 0),
+    final normalizedUrl = _normalizeMediaUrl(url);
+    final platform = MediaPlatforms.detect(normalizedUrl);
+    try {
+      final response = await _dio.post<dynamic>(
+        '$baseUrl${MediaPlatforms.endpointFor(platform.id, 'info')}',
+        data: <String, dynamic>{'url': normalizedUrl},
+        options: Options(headers: _headers),
       );
+      final json = _unwrap(response.data);
+      final data = _map(_asMap(json?['data']));
+      if (data == null) {
+        throw BackendException(
+          AppStrings.serverVideoDetailsUnreadable(response.statusCode ?? 0),
+        );
+      }
+      return BackendVideoInfo.fromJson(data, sourceUrl: normalizedUrl);
+    } on DioException catch (error) {
+      throw BackendException(_dioErrorMessage(error));
     }
-    return BackendVideoInfo.fromJson(data, sourceUrl: url);
   }
 
   Future<String> startVideoDownload(
@@ -50,24 +58,30 @@ class BackendNiconicoService {
     String? formatId,
     String container = 'mp4',
   }) async {
-    final response = await _dio.post<dynamic>(
-      '$baseUrl/api/niconico/download',
-      data: <String, dynamic>{
-        'url': url,
-        // the API insists on one of them (their rule, enforced server-side)
-        if (formatId != null && formatId.trim().isNotEmpty)
-          'format_id': formatId.trim()
-        else
-          'quality': quality ?? 'best',
-        'container': container,
-      },
-      options: Options(headers: _headers),
-    );
-    final jobId = _jobId(response.data);
-    if (jobId == null) {
-      _throwJobError(response.data, AppStrings.videoDownloadRequest);
+    final normalizedUrl = _normalizeMediaUrl(url);
+    final platform = MediaPlatforms.detect(normalizedUrl);
+    try {
+      final response = await _dio.post<dynamic>(
+        '$baseUrl${MediaPlatforms.endpointFor(platform.id, 'download')}',
+        data: <String, dynamic>{
+          'url': normalizedUrl,
+          // the API insists on one of them (their rule, enforced server-side)
+          if (formatId != null && formatId.trim().isNotEmpty)
+            'format_id': formatId.trim()
+          else
+            'quality': quality ?? 'best',
+          'container': container,
+        },
+        options: Options(headers: _headers),
+      );
+      final jobId = _jobId(response.data);
+      if (jobId == null) {
+        _throwJobError(response.data, AppStrings.videoDownloadRequest);
+      }
+      return jobId;
+    } on DioException catch (error) {
+      throw BackendException(_dioErrorMessage(error));
     }
-    return jobId;
   }
 
   Future<String> startAudioDownload(
@@ -75,16 +89,26 @@ class BackendNiconicoService {
     String format = 'mp3',
     int quality = 320,
   }) async {
-    final response = await _dio.post<dynamic>(
-      '$baseUrl/api/niconico/audio',
-      data: <String, dynamic>{'url': url, 'format': format, 'quality': quality},
-      options: Options(headers: _headers),
-    );
-    final jobId = _jobId(response.data);
-    if (jobId == null) {
-      _throwJobError(response.data, AppStrings.audioDownloadRequest);
+    final normalizedUrl = _normalizeMediaUrl(url);
+    final platform = MediaPlatforms.detect(normalizedUrl);
+    try {
+      final response = await _dio.post<dynamic>(
+        '$baseUrl${MediaPlatforms.endpointFor(platform.id, 'audio')}',
+        data: <String, dynamic>{
+          'url': normalizedUrl,
+          'format': format,
+          'quality': quality,
+        },
+        options: Options(headers: _headers),
+      );
+      final jobId = _jobId(response.data);
+      if (jobId == null) {
+        _throwJobError(response.data, AppStrings.audioDownloadRequest);
+      }
+      return jobId;
+    } on DioException catch (error) {
+      throw BackendException(_dioErrorMessage(error));
     }
-    return jobId;
   }
 
   Future<String> startTranscription(
@@ -92,20 +116,25 @@ class BackendNiconicoService {
     String format = 'txt',
     String language = 'ja',
   }) async {
-    final response = await _dio.post<dynamic>(
-      '$baseUrl/api/transcribe',
-      data: <String, dynamic>{
-        'url': url,
-        'format': format,
-        'language': language,
-      },
-      options: Options(headers: _headers),
-    );
-    final jobId = _jobId(response.data);
-    if (jobId == null) {
-      _throwJobError(response.data, AppStrings.transcriptionRequest);
+    final normalizedUrl = _normalizeMediaUrl(url);
+    try {
+      final response = await _dio.post<dynamic>(
+        '$baseUrl/api/transcribe',
+        data: <String, dynamic>{
+          'url': normalizedUrl,
+          'format': format,
+          'language': language,
+        },
+        options: Options(headers: _headers),
+      );
+      final jobId = _jobId(response.data);
+      if (jobId == null) {
+        _throwJobError(response.data, AppStrings.transcriptionRequest);
+      }
+      return jobId;
+    } on DioException catch (error) {
+      throw BackendException(_dioErrorMessage(error));
     }
-    return jobId;
   }
 
   Future<BackendJob> getJob(String jobId) async {
@@ -191,6 +220,27 @@ class BackendNiconicoService {
   }
 
   // ── internals ──────────────────────────────────────────────
+  static String _normalizeMediaUrl(String url) {
+    final normalized = MediaPlatforms.normalizeUrl(url);
+    if (normalized == null) {
+      throw BackendException(AppStrings.unsupportedMediaLink);
+    }
+    return normalized;
+  }
+
+  static String _dioErrorMessage(DioException error) {
+    final body = _map(error.response?.data);
+    final apiError = _map(body?['error']);
+    final message =
+        apiError?['message']?.toString() ??
+        (body?['error'] is String ? body!['error'].toString() : null);
+    if (message != null && message.trim().isNotEmpty) return message.trim();
+    if (error.message != null && error.message!.trim().isNotEmpty) {
+      return error.message!.trim();
+    }
+    return AppStrings.loadVideoError;
+  }
+
   static dynamic _unwrap(dynamic data) =>
       data is Map<String, dynamic> ? data : (data is Map ? data : null);
 
@@ -212,6 +262,14 @@ class BackendNiconicoService {
     final message = map?['message']?.toString();
     throw BackendException(AppStrings.serverRejectedRequest(what, message));
   }
+}
+
+/// Some universal extractors serialize counters as strings. Accept both
+/// numbers and numeric strings so a job never fails to parse because of it.
+num? _asNum(dynamic value) {
+  if (value is num) return value;
+  if (value is String) return num.tryParse(value.trim());
+  return null;
 }
 
 enum BackendJobStatus {
@@ -249,10 +307,10 @@ class BackendJob {
   final String? transcript;
 
   factory BackendJob.fromJson(Map<String, dynamic> json) {
-    final progress = (json['progress'] as num?)?.toDouble() ?? 0;
-    final downloaded = (json['downloaded'] as num?)?.toInt() ?? 0;
-    final total = (json['total'] as num?)?.toInt() ?? 0;
-    final speed = (json['speed'] as num?)?.toDouble() ?? 0;
+    final progress = _asNum(json['progress'])?.toDouble() ?? 0;
+    final downloaded = _asNum(json['downloaded'])?.toInt() ?? 0;
+    final total = _asNum(json['total'])?.toInt() ?? 0;
+    final speed = _asNum(json['speed'])?.toDouble() ?? 0;
     return BackendJob(
       id: (json['jobId'] ?? json['job_id'] ?? '').toString(),
       status: _statusFrom(json['status']),
@@ -330,13 +388,13 @@ class BackendJobResult {
         jobId: (json['jobId'] ?? json['job_id'] ?? '').toString(),
         status: BackendJob._statusFrom(json['status']),
         filename: json['filename']?.toString(),
-        sizeBytes: (json['size'] as num?)?.toInt() ?? 0,
+        sizeBytes: _asNum(json['size'])?.toInt() ?? 0,
         downloadUrl: json['downloadUrl']?.toString(),
         transcript: json['transcript']?.toString(),
         segments: json['segments'],
         jsonFilename: json['jsonFilename']?.toString(),
         jsonDownloadUrl: json['jsonDownloadUrl']?.toString(),
-        jsonSizeBytes: (json['jsonSize'] as num?)?.toInt() ?? 0,
+        jsonSizeBytes: _asNum(json['jsonSize'])?.toInt() ?? 0,
         error: json['error']?.toString(),
         expiresAt: json['expiresAt'] == null
             ? null
@@ -350,6 +408,7 @@ class BackendVideoInfo {
     required this.id,
     required this.title,
     required this.sourceUrl,
+    required this.platform,
     required this.durationSeconds,
     required this.thumbnailUrl,
     required this.uploader,
@@ -362,6 +421,7 @@ class BackendVideoInfo {
   final String id;
   final String title;
   final String sourceUrl;
+  final String platform;
   final int durationSeconds;
   final String thumbnailUrl;
   final String uploader;
@@ -370,29 +430,45 @@ class BackendVideoInfo {
   final String description;
   final List<BackendVideoFormat> formats;
 
-  NicoVideoInfo toNicoVideoInfo() => NicoVideoInfo(
-    id: id,
-    title: title,
-    description: description,
-    thumbnailUrl: thumbnailUrl,
-    durationSeconds: durationSeconds,
-    channelName: channelName.isNotEmpty ? channelName : uploader,
-    channelId: '',
-    registeredAt: null,
-    viewCount: viewCount,
-    commentCount: 0,
-    likeCount: 0,
-    tags: const [],
-    qualities: formats.map((f) => f.toNicoQuality()).toList(),
-    sourceUrl: sourceUrl,
-    isLive: false,
-  );
+  NicoVideoInfo toNicoVideoInfo() {
+    final mappedQualities = formats.map((f) => f.toNicoQuality()).toList();
+    // Audio-first platforms (and sources with no published video ladder) still
+    // need one selectable backend profile so Audio and Transcript can run.
+    if (mappedQualities.isEmpty) {
+      mappedQualities.add(
+        NicoQuality(
+          id: 'best',
+          label: AppStrings.bestQuality,
+          isAvailable: true,
+          isBackendResolved: true,
+        ),
+      );
+    }
+    return NicoVideoInfo(
+      id: id,
+      title: title,
+      description: description,
+      thumbnailUrl: thumbnailUrl,
+      durationSeconds: durationSeconds,
+      channelName: channelName.isNotEmpty ? channelName : uploader,
+      channelId: '',
+      registeredAt: null,
+      viewCount: viewCount,
+      commentCount: 0,
+      likeCount: 0,
+      tags: const [],
+      qualities: mappedQualities,
+      sourceUrl: sourceUrl,
+      platform: platform,
+      isLive: false,
+    );
+  }
 
   factory BackendVideoInfo.fromJson(
     Map<String, dynamic> json, {
     required String sourceUrl,
   }) {
-    final rawFormats = json['videoFormats'];
+    final rawFormats = json['videoFormats'] ?? json['video_formats'];
     final formats = <BackendVideoFormat>[];
     if (rawFormats is List) {
       for (final item in rawFormats) {
@@ -405,14 +481,31 @@ class BackendVideoInfo {
     }
 
     final thumbnail = (json['thumbnail'] ?? '').toString();
-    final viewCount = (json['viewCount'] as num?)?.toInt() ?? 0;
+    final viewCount =
+        _asNum(json['viewCount'] ?? json['view_count'])?.toInt() ?? 0;
+    final detected = MediaPlatforms.tryDetect(sourceUrl);
+    final responsePlatform = (json['platform'] ?? '').toString().trim();
+    final mappedResponse = MediaPlatforms.byId(responsePlatform);
+    // Universal extractors may report `generic`/`universal`. Keep the more
+    // useful source-host detection in that case, especially for audio-first
+    // Bandcamp and Mixcloud links.
+    final platform =
+        detected != null &&
+            (responsePlatform.isEmpty ||
+                mappedResponse.id == MediaPlatforms.universalId)
+        ? detected.id
+        : responsePlatform.isEmpty
+        ? MediaPlatforms.universalId
+        : mappedResponse.id;
+    final duration = json['duration'];
     return BackendVideoInfo(
       id: (json['id'] ?? '').toString(),
       title: (json['title'] ?? AppStrings.typeVideo).toString(),
       sourceUrl: sourceUrl,
-      durationSeconds: (json['duration'] is int)
-          ? json['duration'] as int
-          : int.tryParse((json['duration'] ?? '0').toString()) ?? 0,
+      platform: platform,
+      durationSeconds: duration is num
+          ? duration.toInt()
+          : int.tryParse((duration ?? '0').toString()) ?? 0,
       thumbnailUrl: thumbnail,
       uploader: (json['uploader'] ?? '').toString(),
       channelName: (json['channel'] ?? '').toString(),
@@ -456,8 +549,8 @@ class BackendVideoFormat {
 
   factory BackendVideoFormat.fromJson(Map<String, dynamic> json) {
     final resolution = (json['resolution'] ?? '').toString();
-    final width = (json['width'] as num?)?.toInt();
-    var height = (json['height'] as num?)?.toInt();
+    final width = _asNum(json['width'])?.toInt();
+    var height = _asNum(json['height'])?.toInt();
     if (height == null && resolution.contains('x')) {
       height = int.tryParse(resolution.split('x').last);
     }
@@ -465,7 +558,7 @@ class BackendVideoFormat {
       formatId: (json['format_id'] ?? '').toString(),
       height: height,
       width: width,
-      tbrKbps: ((json['tbr'] as num?) ?? 0).round(),
+      tbrKbps: (_asNum(json['tbr']) ?? 0).round(),
       qualityLabel: (json['qualityLabel'] ?? '').toString(),
       extension: (json['ext'] ?? 'mp4').toString(),
     );

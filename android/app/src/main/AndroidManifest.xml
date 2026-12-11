@@ -19,6 +19,7 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
+        android:extractNativeLibs="true"
         android:requestLegacyExternalStorage="true">
         <activity
             android:name=".MainActivity"
@@ -48,6 +49,97 @@
                 <data android:scheme="nicovideo" android:host="watch" />
                 <data android:scheme="https" android:host="www.nicovideo.jp" android:pathPrefix="/watch/" />
                 <data android:scheme="https" android:host="nicovideo.jp" android:pathPrefix="/watch/" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="nico.ms" />
+                <data android:scheme="https" android:host="sp.nicovideo.jp" android:pathPrefix="/watch/" />
+                <data android:scheme="https" android:host="m.nicovideo.jp" android:pathPrefix="/watch/" />
+                <data android:scheme="https" android:host="live.nicovideo.jp" android:pathPrefix="/watch/" />
+            </intent-filter>
+            <!-- Named platforms supported by the NicoVid website. Universal
+                 links from other sites can still be pasted directly in Home. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="tiktok.com" />
+                <data android:host="*.tiktok.com" />
+                <data android:host="instagram.com" />
+                <data android:host="*.instagram.com" />
+                <data android:host="facebook.com" />
+                <data android:host="*.facebook.com" />
+                <data android:host="fb.watch" />
+                <data android:host="x.com" />
+                <data android:host="*.x.com" />
+                <data android:host="twitter.com" />
+                <data android:host="*.twitter.com" />
+                <data android:host="bilibili.com" />
+                <data android:host="*.bilibili.com" />
+                <data android:host="b23.tv" />
+                <data android:host="twitch.tv" />
+                <data android:host="*.twitch.tv" />
+                <data android:host="kick.com" />
+                <data android:host="*.kick.com" />
+                <data android:host="soundcloud.com" />
+                <data android:host="*.soundcloud.com" />
+                <data android:host="vimeo.com" />
+                <data android:host="*.vimeo.com" />
+                <data android:host="reddit.com" />
+                <data android:host="*.reddit.com" />
+                <data android:host="redd.it" />
+                <data android:host="*.redd.it" />
+                <data android:host="dailymotion.com" />
+                <data android:host="*.dailymotion.com" />
+                <data android:host="dai.ly" />
+                <data android:host="snapchat.com" />
+                <data android:host="*.snapchat.com" />
+                <data android:host="linkedin.com" />
+                <data android:host="*.linkedin.com" />
+                <data android:host="pinterest.com" />
+                <data android:host="*.pinterest.com" />
+                <data android:host="pin.it" />
+                <data android:host="twitcasting.tv" />
+                <data android:host="*.twitcasting.tv" />
+                <data android:host="threads.net" />
+                <data android:host="*.threads.net" />
+                <data android:host="threads.com" />
+                <data android:host="*.threads.com" />
+                <data android:host="bsky.app" />
+                <data android:host="*.bsky.app" />
+                <data android:host="rumble.com" />
+                <data android:host="*.rumble.com" />
+                <data android:host="vk.com" />
+                <data android:host="*.vk.com" />
+                <data android:host="vkvideo.ru" />
+                <data android:host="*.vkvideo.ru" />
+                <data android:host="ok.ru" />
+                <data android:host="*.ok.ru" />
+                <data android:host="tumblr.com" />
+                <data android:host="*.tumblr.com" />
+                <data android:host="streamable.com" />
+                <data android:host="*.streamable.com" />
+                <data android:host="loom.com" />
+                <data android:host="*.loom.com" />
+                <data android:host="bandcamp.com" />
+                <data android:host="*.bandcamp.com" />
+                <data android:host="mixcloud.com" />
+                <data android:host="*.mixcloud.com" />
+                <data android:host="ted.com" />
+                <data android:host="*.ted.com" />
+                <data android:host="imgur.com" />
+                <data android:host="*.imgur.com" />
+                <data android:host="9gag.com" />
+                <data android:host="*.9gag.com" />
+                <data android:host="odysee.com" />
+                <data android:host="*.odysee.com" />
+                <data android:host="coub.com" />
+                <data android:host="*.coub.com" />
+                <data android:host="medal.tv" />
+                <data android:host="*.medal.tv" />
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

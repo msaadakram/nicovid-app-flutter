@@ -4,6 +4,41 @@ All notable changes to NicoVid are documented here.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows the Flutter/Play Store convention (`versionName+versionCode`).
 
+## [Unreleased]
+
+### Added
+- **Fully on-device extraction engine.** Metadata and downloads for every
+  platform now run inside the app via the bundled yt-dlp/Python runtime
+  (youtubedl-android) plus local FFmpeg muxing/transcoding. The extraction
+  backend is no longer contacted; the server is used only for Whisper
+  transcripts when a video has no published captions (local captions are
+  fetched on-device first).
+- Multi-platform support matching the website: 32 named services with local
+  official logos, dedicated platform API routes, and Universal public URLs.
+- Audio-first flows for SoundCloud, Bandcamp, and Mixcloud, plus FLAC/AAC/Opus
+  output choices alongside MP3/M4A/WAV.
+- Deep links for every named platform and Japanese/English platform-directory
+  copy. YouTube remains excluded to match the website.
+- **Per-platform help pages.** Every logo on Home opens a guide with supported
+  domains, an example link, download steps, available outputs, and shortcuts to
+  Home or the platform's official site.
+- Platform catalog, backend routing, logo-asset, audio-only, and Home widget
+  tests; updated English/Japanese screen goldens.
+
+### Changed
+- **Complete local FFmpeg engine.** Audio downloads and "Extract Audio" now
+  honor the selected MP3/M4A/AAC/WAV/FLAC/Opus format and bitrate instead of
+  always producing MP3. HLS muxing and every encode write to `.part` first,
+  then rename only on success; cancel/pause cleans up partial FFmpeg output.
+- Audio size estimates now use the selected kbps rather than the unknown-video
+  fallback, which previously inflated them by roughly 180×.
+- Backend counters serialized as strings are now parsed safely, and the preview
+  card shows the real platform logo instead of a generic live-TV icon.
+- Removed stale NicoNico-only copy and hardcoded MP3 labels from the
+  multi-platform screens.
+- Android Gradle Plugin 9.1.1 and a bounded 2 GB Gradle heap for reliable
+  current-Flutter builds on developer machines and CI.
+
 ## [1.2.7+19] — 2026-11-23
 
 ### Added
